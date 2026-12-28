@@ -1,0 +1,22 @@
+# macOS
+.DS_Store
+
+# IDEs and editors
+.idea/
+.vs/
+.vscode/
+*.user
+*.suo
+*.userprefs
+*.swp
+
+# .NET build output
+bin/
+obj/
+artifacts/
+TestResults/
+*.nupkg
+*.snupkg
+
+# Local application state
+*.log
