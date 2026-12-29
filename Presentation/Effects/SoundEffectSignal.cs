@@ -5,6 +5,14 @@ namespace SoundBar.Presentation.Effects;
 internal sealed class SoundEffectSignal
 {
     internal const float SilenceThreshold = 0.004f;
+    private const float DrumsMinimumFrequency = 40f;
+    private const float DrumsMaximumFrequency = 220f;
+    private const float VocalMinimumFrequency = 250f;
+    private const float VocalMaximumFrequency = 4000f;
+    private const float MelodyVocalMinimumFrequency = 250f;
+    private const float MelodyVocalMaximumFrequency = 8000f;
+    private const float VocalLowBleedScale = 0.35f;
+    private const float VocalGain = 1.15f;
     private const float LevelAttackRate = 48f;
     private const float LevelReleaseRate = 9f;
     private const float BandAttackRate = 58f;
@@ -26,8 +34,11 @@ internal sealed class SoundEffectSignal
 
     public float Phase { get; private set; }
 
-    public float Energy =>
-        Math.Clamp(Level * 0.42f + Bass * 0.32f + Mid * 0.16f + Treble * 0.1f, 0, 1);
+    public float Drums { get; private set; }
+
+    public float Vocal { get; private set; }
+
+    public float MelodyVocal { get; private set; }
 
     public bool IsAudible
     {
@@ -62,6 +73,9 @@ internal sealed class SoundEffectSignal
         Treble = 0;
         Pulse = 0;
         Phase = 0;
+        Drums = 0;
+        Vocal = 0;
+        MelodyVocal = 0;
         Array.Clear(_bandLevels, 0, _bandLevels.Length);
     }
 
@@ -108,6 +122,18 @@ internal sealed class SoundEffectSignal
         Pulse *= MathF.Exp(-deltaSeconds * PulseDecayRate);
         if (Pulse < 0.002f)
             Pulse = 0;
+
+        float lowBands = AverageBandRange(DrumsMinimumFrequency, DrumsMaximumFrequency);
+        float lowGate = Math.Clamp(lowBands * 2f, 0, 1);
+        Drums = Math.Clamp(lowBands + Pulse * lowGate * 0.45f, 0, 1);
+
+        float lowBleed = lowBands * VocalLowBleedScale;
+        float vocalBands = AverageBandRange(VocalMinimumFrequency, VocalMaximumFrequency);
+        float melodyVocalBands = MathF.Max(
+            vocalBands,
+            AverageBandRange(MelodyVocalMinimumFrequency, MelodyVocalMaximumFrequency));
+        Vocal = Math.Clamp((vocalBands - lowBleed) * VocalGain, 0, 1);
+        MelodyVocal = Math.Clamp((melodyVocalBands - lowBleed) * VocalGain, 0, 1);
     }
 
     public float SampleMirroredBandLevel(int column, int columnCount)
@@ -119,6 +145,27 @@ internal sealed class SoundEffectSignal
         float distanceFromCenter = MathF.Abs(column - center) / center;
         float frequencyPosition = 1f - distanceFromCenter;
         return SampleBandAtPosition(frequencyPosition * (_bandLevels.Length - 1));
+    }
+
+    private float AverageBandRange(float minimumFrequency, float maximumFrequency)
+    {
+        int bandCount = _bandLevels.Length;
+        if (bandCount == 0 || maximumFrequency <= minimumFrequency)
+            return 0;
+
+        double minimumLog = Math.Log(AudioReactiveFrame.MinimumFrequency);
+        double frequencyRangeLog = Math.Log(
+            AudioReactiveFrame.MaximumFrequency / AudioReactiveFrame.MinimumFrequency);
+        double start = (Math.Log(minimumFrequency) - minimumLog) / frequencyRangeLog * bandCount;
+        double end = (Math.Log(maximumFrequency) - minimumLog) / frequencyRangeLog * bandCount;
+        int startBand = Math.Clamp((int)Math.Floor(start), 0, bandCount - 1);
+        int endBand = Math.Clamp((int)Math.Ceiling(end) - 1, startBand, bandCount - 1);
+
+        float sum = 0;
+        for (int band = startBand; band <= endBand; band++)
+            sum += _bandLevels[band];
+
+        return sum / (endBand - startBand + 1);
     }
 
     private float SampleBandAtPosition(float position)

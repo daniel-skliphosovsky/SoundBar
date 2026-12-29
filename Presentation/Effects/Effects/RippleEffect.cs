@@ -5,6 +5,7 @@ namespace SoundBar.Presentation.Effects;
 internal sealed class RippleEffect : SoundEffectBase
 {
     private const float LifetimeSeconds = 0.78f;
+    private const float MelodyOnsetThreshold = 0.08f;
     private const int MaximumRipples = 8;
 
     private readonly List<RipplePulse> _ripples = new();
@@ -20,12 +21,17 @@ internal sealed class RippleEffect : SoundEffectBase
 
     public override void Update(SoundEffectUpdateContext context)
     {
-        if (context.HasOnset && context.OnsetStrength > 0)
+        float melodyVocal = Math.Clamp(context.Signal.MelodyVocal * 1.2f, 0, 1);
+        if (context.HasOnset && context.OnsetStrength > 0 && melodyVocal > MelodyOnsetThreshold)
         {
             if (_ripples.Count >= MaximumRipples)
                 _ripples.RemoveAt(0);
 
-            _ripples.Add(new RipplePulse(0, context.OnsetStrength));
+            float strength = Math.Clamp(
+                0.3f + 0.55f * melodyVocal + 0.15f * context.OnsetStrength,
+                0.25f,
+                1f);
+            _ripples.Add(new RipplePulse(0, strength));
         }
 
         for (int index = _ripples.Count - 1; index >= 0; index--)
@@ -45,9 +51,12 @@ internal sealed class RippleEffect : SoundEffectBase
     public override void Draw(SoundEffectRenderContext context)
     {
         SoundEffectSignal signal = context.Signal;
+        float melodyVocal = Math.Clamp(signal.MelodyVocal * 1.2f, 0, 1);
+        if (melodyVocal <= 0.004f && _ripples.Count == 0)
+            return;
+
         nfloat progress = context.Progress;
         nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
-        float energy = signal.Energy;
         CGRect bodyRect = context.BodyRect;
         CGRect stageRect = context.StageRect;
         nfloat centerX = bodyRect.X + bodyRect.Width / 2;
@@ -60,12 +69,15 @@ internal sealed class RippleEffect : SoundEffectBase
 
         CGContext cg = graphicsContext.CGContext;
         nfloat bloomRadiusX = bodyRect.Width
-            * (0.18f + 0.15f * (nfloat)energy)
+            * (0.16f + 0.17f * (nfloat)melodyVocal)
             * (0.82f + 0.18f * progress);
         nfloat bloomRadiusY = stageHeight
-            * (0.55f + 0.35f * (nfloat)energy)
+            * (0.5f + 0.4f * (nfloat)melodyVocal)
             * (0.84f + 0.16f * progress);
-        float bloomAlpha = Math.Clamp(0.16f + 0.34f * energy + 0.34f * signal.Pulse, 0, 0.9f);
+        float bloomAlpha = Math.Clamp(
+            0.12f * melodyVocal + 0.6f * melodyVocal * melodyVocal,
+            0,
+            0.9f);
         nfloat bloomOriginY = context.ShapeRect.Y + stageHeight * 0.12f;
         DrawRadialGlow(
             cg,
@@ -86,13 +98,13 @@ internal sealed class RippleEffect : SoundEffectBase
             context.ShapeRect,
             context.Expansion,
             gradient,
-            Math.Clamp(energy * 0.35f + signal.Pulse * 0.18f, 0, 1),
+            melodyVocal,
             0.16f);
 
         if (_ripples.Count == 0)
             return;
 
-        float baseAlpha = (0.55f + 0.4f * energy) * 0.95f;
+        float baseAlpha = (0.55f + 0.4f * melodyVocal) * 0.95f;
         nfloat maxRadiusX = bodyRect.Width / 2 + 8;
         nfloat maxRadiusY = Lerp(stageHeight * 0.82f, 46f, progress);
 

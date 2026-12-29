@@ -12,9 +12,9 @@ internal sealed class GlowEffect : SoundEffectBase
     public override void DrawOuter(SoundEffectRenderContext context)
     {
         SoundEffectSignal signal = context.Signal;
-        float energy = signal.Energy;
-        float strength = Math.Clamp(energy * 0.92f + signal.Pulse * 0.42f, 0, 1);
-        if (strength <= 0.012f)
+        float drums = Math.Clamp(signal.Drums * 1.2f, 0, 1);
+        float vocal = Math.Clamp(signal.Vocal * 1.35f, 0, 1);
+        if (drums <= 0.012f && vocal <= 0.012f)
             return;
 
         nfloat progress = context.Progress;
@@ -30,35 +30,41 @@ internal sealed class GlowEffect : SoundEffectBase
         CGContext cg = graphicsContext.CGContext;
         CGGradient verticalFade = collapsedStyle ? WingFade : VerticalFade;
         CGRect gradientRect = ExpandGradientRect(context.ShapeRect);
-        nfloat bloom = (nfloat)strength;
-        nfloat flicker = 0.92f + 0.12f * (nfloat)MathF.Sin(signal.Phase * 2.6f);
+        nfloat flicker = 1f + 0.1f * (nfloat)(MathF.Sin(signal.Phase * 2.6f) * drums);
 
-        DrawFadingEdgeStroke(
-            cg,
-            wallPath,
-            context.ShapeRect,
-            gradientRect,
-            gradient,
-            18f * scale * (0.94f + 0.14f * bloom),
-            strength * (collapsedStyle ? 0.34f : 0.28f),
-            verticalFade);
-        DrawFadingEdgeStroke(
-            cg,
-            wallPath,
-            context.ShapeRect,
-            gradientRect,
-            gradient,
-            9f * scale * (0.94f + 0.12f * bloom),
-            strength * (collapsedStyle ? 0.52f : 0.43f),
-            verticalFade);
-        DrawFadingEdgeStroke(
-            cg,
-            wallPath,
-            context.ShapeRect,
-            gradientRect,
-            gradient,
-            3.4f * scale * flicker,
-            strength * (collapsedStyle ? 0.98f : 0.9f),
-            verticalFade);
+        if (vocal > 0.012f)
+        {
+            DrawFadingEdgeStroke(
+                cg,
+                wallPath,
+                context.ShapeRect,
+                gradientRect,
+                gradient,
+                18f * scale * (0.84f + 0.36f * vocal),
+                vocal * (collapsedStyle ? 0.46f : 0.34f),
+                verticalFade);
+            DrawFadingEdgeStroke(
+                cg,
+                wallPath,
+                context.ShapeRect,
+                gradientRect,
+                gradient,
+                9f * scale * (0.86f + 0.3f * vocal),
+                vocal * (collapsedStyle ? 0.58f : 0.46f),
+                verticalFade);
+        }
+
+        if (drums > 0.012f)
+        {
+            DrawFadingEdgeStroke(
+                cg,
+                wallPath,
+                context.ShapeRect,
+                gradientRect,
+                gradient,
+                3.4f * scale * flicker,
+                drums * (collapsedStyle ? 0.98f : 0.9f),
+                verticalFade);
+        }
     }
 }
