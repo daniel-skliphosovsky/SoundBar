@@ -4,6 +4,7 @@ namespace SoundBar.Presentation.Effects;
 
 internal sealed class LavaEffect : SoundEffectBase
 {
+    private const float DrumOnsetThreshold = 0.08f;
     private const int MaximumBlobs = 32;
 
     private readonly List<LavaBlob> _blobs = new();
@@ -26,21 +27,24 @@ internal sealed class LavaEffect : SoundEffectBase
     public override void Update(SoundEffectUpdateContext context)
     {
         SoundEffectSignal signal = context.Signal;
-        if (context.HasOnset && context.OnsetStrength > 0)
-            SpawnBurst(context.OnsetStrength, context.Expansion);
-
-        if (context.IsPlaying || signal.Level > SoundEffectSignal.SilenceThreshold)
+        float drums = Math.Clamp(signal.Drums * 1.2f, 0, 1);
+        if (context.HasOnset && context.OnsetStrength > 0 && drums > DrumOnsetThreshold)
         {
-            _spawnAccumulator += context.DeltaSeconds * (0.32f + signal.Level * 1.1f + signal.Pulse * 0.75f);
+            float burstStrength = Math.Clamp(
+                context.OnsetStrength * (0.45f + 0.55f * drums),
+                0.2f,
+                1f);
+            SpawnBurst(burstStrength, context.Expansion);
+        }
+
+        if (drums > 0.02f)
+        {
+            _spawnAccumulator += context.DeltaSeconds * (0.15f + drums * 1.9f);
             while (_spawnAccumulator >= 1f)
             {
                 _spawnAccumulator -= 1f;
                 if (_blobs.Count < MaximumBlobs)
-                {
-                    SpawnBlob(
-                        0.35f + signal.Level * 0.35f + signal.Pulse * 0.25f,
-                        context.Expansion);
-                }
+                    SpawnBlob(0.25f + drums * 0.6f, context.Expansion);
             }
         }
         else
@@ -58,7 +62,7 @@ internal sealed class LavaEffect : SoundEffectBase
                 continue;
             }
 
-            blob.Y += blob.VelocityY * (0.75f + 0.45f * signal.Bass) * context.DeltaSeconds;
+            blob.Y += blob.VelocityY * (0.7f + 0.5f * drums) * context.DeltaSeconds;
             blob.X = Math.Clamp(
                 blob.X + MathF.Sin(blob.Age * blob.WobbleSpeed + blob.WobblePhase)
                     * blob.WobbleAmount
@@ -72,7 +76,10 @@ internal sealed class LavaEffect : SoundEffectBase
     public override void Draw(SoundEffectRenderContext context)
     {
         SoundEffectSignal signal = context.Signal;
-        float energy = signal.Energy;
+        float drums = Math.Clamp(signal.Drums * 1.2f, 0, 1);
+        if (drums <= 0.004f && _blobs.Count == 0)
+            return;
+
         nfloat progress = context.Progress;
         nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
         CGRect bodyRect = context.BodyRect;
@@ -88,7 +95,7 @@ internal sealed class LavaEffect : SoundEffectBase
             context.ShapeRect,
             context.Expansion,
             gradient,
-            Math.Clamp(energy * 0.45f + signal.Pulse * 0.35f, 0, 1),
+            drums,
             0.24f);
         DrawRadialGlow(
             cg,
@@ -96,7 +103,7 @@ internal sealed class LavaEffect : SoundEffectBase
             bodyRect.Width * 0.45f,
             stageHeight * 0.42f,
             gradient.Sample(0.5f),
-            Math.Clamp(0.12f + 0.22f * energy + 0.25f * signal.Pulse, 0, 0.7f));
+            Math.Clamp(0.04f + 0.42f * drums, 0, 0.7f));
 
         cg.SaveState();
         cg.SetBlendMode(CGBlendMode.Screen);

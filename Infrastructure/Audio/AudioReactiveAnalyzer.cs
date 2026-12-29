@@ -1,9 +1,9 @@
+using SoundBar.Application.Models;
+
 namespace SoundBar.Infrastructure.Audio;
 
 internal sealed class AudioReactiveAnalyzer
 {
-    private const float MinimumFrequency = 40f;
-    private const float MaximumFrequency = 16000f;
     private const float BassEndFrequency = 200f;
     private const float MidEndFrequency = 2000f;
     private const float DecibelFloor = -54f;
@@ -165,20 +165,22 @@ internal sealed class AudioReactiveAnalyzer
     private void MapBinsToBands()
     {
         float binWidth = _sampleRate / _fftSize;
-        double logRange = Math.Log(MaximumFrequency / MinimumFrequency);
+        double logRange = Math.Log(
+            AudioReactiveFrame.MaximumFrequency / AudioReactiveFrame.MinimumFrequency);
         int bandCount = Bands.Length;
 
         for (int bin = 1; bin <= _halfSize; bin++)
         {
             float frequency = bin * binWidth;
-            if (frequency < MinimumFrequency || frequency > MaximumFrequency)
+            if (frequency < AudioReactiveFrame.MinimumFrequency
+                || frequency > AudioReactiveFrame.MaximumFrequency)
             {
                 _binLowerBands[bin] = -1;
                 _binUpperBands[bin] = -1;
                 continue;
             }
 
-            double normalized = Math.Log(frequency / MinimumFrequency) / logRange;
+            double normalized = Math.Log(frequency / AudioReactiveFrame.MinimumFrequency) / logRange;
             double position = Math.Clamp(normalized * bandCount - 0.5, 0, bandCount - 1);
             int lower = (int)Math.Floor(position);
             if (lower >= bandCount - 1)
@@ -232,10 +234,10 @@ internal sealed class AudioReactiveAnalyzer
         for (int bin = 1; bin <= _halfSize; bin++)
         {
             float frequency = bin * binWidth;
-            if (frequency > MaximumFrequency)
+            if (frequency > AudioReactiveFrame.MaximumFrequency)
                 break;
 
-            if (frequency < MinimumFrequency)
+            if (frequency < AudioReactiveFrame.MinimumFrequency)
                 continue;
 
             double real = _real[bin];

@@ -12,9 +12,8 @@ internal sealed class PulseEffect : SoundEffectBase
     public override void DrawOuter(SoundEffectRenderContext context)
     {
         SoundEffectSignal signal = context.Signal;
-        float energy = signal.Energy;
-        float flash = Math.Clamp(energy * 0.3f + signal.Pulse, 0, 1);
-        if (flash <= 0.012f)
+        float drums = Math.Clamp(signal.Drums * 1.2f, 0, 1);
+        if (drums <= 0.012f)
             return;
 
         nfloat progress = context.Progress;
@@ -30,7 +29,7 @@ internal sealed class PulseEffect : SoundEffectBase
         CGContext cg = graphicsContext.CGContext;
         CGGradient verticalFade = collapsedStyle ? WingFade : VerticalFade;
         CGRect gradientRect = ExpandGradientRect(context.ShapeRect);
-        float edgeAlpha = Math.Clamp(0.22f + 0.34f * energy + 0.72f * signal.Pulse, 0, 0.98f);
+        float edgeAlpha = Math.Clamp(0.2f + 0.76f * drums, 0, 0.98f);
 
         DrawFadingEdgeStroke(
             cg,
@@ -38,7 +37,7 @@ internal sealed class PulseEffect : SoundEffectBase
             context.ShapeRect,
             gradientRect,
             gradient,
-            (14f + 6f * (nfloat)signal.Pulse) * scale,
+            (14f + 6f * drums) * scale,
             edgeAlpha * (collapsedStyle ? 0.34f : 0.28f),
             verticalFade);
         DrawFadingEdgeStroke(
@@ -47,7 +46,7 @@ internal sealed class PulseEffect : SoundEffectBase
             context.ShapeRect,
             gradientRect,
             gradient,
-            (6.5f + 3f * (nfloat)signal.Pulse) * scale,
+            (6.5f + 3f * drums) * scale,
             edgeAlpha * (collapsedStyle ? 0.52f : 0.44f),
             verticalFade);
         DrawFadingEdgeStroke(
@@ -56,7 +55,7 @@ internal sealed class PulseEffect : SoundEffectBase
             context.ShapeRect,
             gradientRect,
             gradient,
-            (2.4f + 1.6f * (nfloat)signal.Pulse) * scale,
+            (2.4f + 1.6f * drums) * scale,
             edgeAlpha,
             verticalFade);
     }
@@ -64,9 +63,8 @@ internal sealed class PulseEffect : SoundEffectBase
     public override void Draw(SoundEffectRenderContext context)
     {
         SoundEffectSignal signal = context.Signal;
-        float energy = signal.Energy;
-        float flash = Math.Clamp(energy * 0.3f + signal.Pulse, 0, 1);
-        if (flash <= 0.012f)
+        float vocal = Math.Clamp(signal.Vocal * 1.35f, 0, 1);
+        if (vocal <= 0.012f)
             return;
 
         nfloat progress = context.Progress;
@@ -86,16 +84,16 @@ internal sealed class PulseEffect : SoundEffectBase
             context.ShapeRect,
             context.Expansion,
             gradient,
-            Math.Clamp(energy * 0.35f + signal.Pulse * 0.72f, 0, 1),
+            vocal,
             0.26f);
 
         if (collapsedBloom > 0.01f)
         {
-            nfloat bloomRadiusX = bodyRect.Width * (0.14f + 0.1f * (nfloat)energy + 0.13f * (nfloat)signal.Pulse);
-            nfloat bloomRadiusY = stageRect.Height * (0.62f + 0.22f * (nfloat)energy + 0.35f * (nfloat)signal.Pulse);
+            nfloat bloomRadiusX = bodyRect.Width * (0.12f + 0.15f * (nfloat)vocal);
+            nfloat bloomRadiusY = stageRect.Height * (0.55f + 0.35f * (nfloat)vocal);
             float bloomAlpha = MathF.Min(
                 0.95f,
-                Math.Clamp(0.14f + 0.28f * energy + 0.62f * signal.Pulse, 0, 0.95f) * collapsedBloom);
+                (0.1f + 0.7f * vocal) * collapsedBloom);
             DrawRadialGlow(
                 cg,
                 new CGPoint(centerX, originY + 1),
@@ -112,11 +110,11 @@ internal sealed class PulseEffect : SoundEffectBase
                 bloomAlpha * 0.62f);
         }
 
-        if (signal.Pulse > 0.03f)
+        if (vocal > 0.03f)
         {
-            float spread = 1f - signal.Pulse;
+            float spread = 1f - vocal;
             nfloat barWidth = bodyRect.Width * (0.26f + 0.7f * spread);
-            nfloat barHeight = Lerp(2.6f, 5.4f, (nfloat)signal.Pulse) * Lerp(0.85f, 1f, progress);
+            nfloat barHeight = Lerp(2.6f, 5.4f, (nfloat)vocal) * Lerp(0.85f, 1f, progress);
             CGRect barRect = new(
                 centerX - barWidth / 2,
                 originY + 2f * scale,
@@ -131,7 +129,7 @@ internal sealed class PulseEffect : SoundEffectBase
                 bodyRect,
                 gradient,
                 barHeight * 0.55f,
-                Math.Clamp((float)MathF.Pow(signal.Pulse, 1.5f) * 0.9f, 0, 1));
+                Math.Clamp((float)MathF.Pow(vocal, 1.5f) * 0.9f, 0, 1));
         }
     }
 }

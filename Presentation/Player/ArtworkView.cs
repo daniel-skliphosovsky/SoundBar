@@ -21,10 +21,13 @@ internal sealed class ArtworkView : NSView
 
     public void Apply(byte[]? artworkData, bool hasTrack)
     {
+        bool needsDisplay = false;
+
         if (!ReferenceEquals(_artworkData, artworkData))
         {
             _artworkData = artworkData;
             _artworkImage = null;
+            needsDisplay = true;
 
             if (artworkData is { Length: > 0 })
             {
@@ -39,11 +42,14 @@ internal sealed class ArtworkView : NSView
             }
         }
 
-        if (_hasTrack == hasTrack)
-            return;
+        if (_hasTrack != hasTrack)
+        {
+            _hasTrack = hasTrack;
+            needsDisplay = true;
+        }
 
-        _hasTrack = hasTrack;
-        NeedsDisplay = true;
+        if (needsDisplay)
+            NeedsDisplay = true;
     }
 
     public override void DrawRect(CGRect dirtyRect)
