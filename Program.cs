@@ -1,4 +1,4 @@
-using AppKit;
+namespace SoundBar;
 
 internal static class Program
 {

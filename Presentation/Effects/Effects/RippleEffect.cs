@@ -1,0 +1,131 @@
+using static SoundBar.Presentation.Effects.SoundEffectDrawing;
+
+namespace SoundBar.Presentation.Effects;
+
+internal sealed class RippleEffect : SoundEffectBase
+{
+    private const float LifetimeSeconds = 0.78f;
+    private const int MaximumRipples = 8;
+
+    private readonly List<RipplePulse> _ripples = new();
+
+    public RippleEffect()
+        : base(SoundEffectType.Ripple)
+    {
+    }
+
+    public override bool IsAnimating => _ripples.Count > 0;
+
+    public override void Reset() => _ripples.Clear();
+
+    public override void Update(SoundEffectUpdateContext context)
+    {
+        if (context.HasOnset && context.OnsetStrength > 0)
+        {
+            if (_ripples.Count >= MaximumRipples)
+                _ripples.RemoveAt(0);
+
+            _ripples.Add(new RipplePulse(0, context.OnsetStrength));
+        }
+
+        for (int index = _ripples.Count - 1; index >= 0; index--)
+        {
+            RipplePulse ripple = _ripples[index];
+            float age = ripple.Age + context.DeltaSeconds;
+            if (age >= LifetimeSeconds)
+            {
+                _ripples.RemoveAt(index);
+                continue;
+            }
+
+            _ripples[index] = ripple with { Age = age };
+        }
+    }
+
+    public override void Draw(SoundEffectRenderContext context)
+    {
+        SoundEffectSignal signal = context.Signal;
+        nfloat progress = context.Progress;
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        float energy = signal.Energy;
+        CGRect bodyRect = context.BodyRect;
+        CGRect stageRect = context.StageRect;
+        nfloat centerX = bodyRect.X + bodyRect.Width / 2;
+        nfloat originY = context.ShapeRect.Y + 1;
+        nfloat stageHeight = stageRect.Height;
+        SoundEffectGradient gradient = context.Gradient;
+        NSGraphicsContext? graphicsContext = NSGraphicsContext.CurrentContext;
+        if (graphicsContext is null)
+            return;
+
+        CGContext cg = graphicsContext.CGContext;
+        nfloat bloomRadiusX = bodyRect.Width
+            * (0.18f + 0.15f * (nfloat)energy)
+            * (0.82f + 0.18f * progress);
+        nfloat bloomRadiusY = stageHeight
+            * (0.55f + 0.35f * (nfloat)energy)
+            * (0.84f + 0.16f * progress);
+        float bloomAlpha = Math.Clamp(0.16f + 0.34f * energy + 0.34f * signal.Pulse, 0, 0.9f);
+        nfloat bloomOriginY = context.ShapeRect.Y + stageHeight * 0.12f;
+        DrawRadialGlow(
+            cg,
+            new CGPoint(centerX, bloomOriginY),
+            bloomRadiusX,
+            bloomRadiusY,
+            gradient.Sample(0.5f),
+            bloomAlpha);
+        DrawRadialGlow(
+            cg,
+            new CGPoint(centerX, originY),
+            bloomRadiusX * 0.45f,
+            bloomRadiusY * 0.55f,
+            gradient.Sample(0.5f),
+            bloomAlpha * 0.62f);
+
+        DrawBottomWash(
+            context.ShapeRect,
+            context.Expansion,
+            gradient,
+            Math.Clamp(energy * 0.35f + signal.Pulse * 0.18f, 0, 1),
+            0.16f);
+
+        if (_ripples.Count == 0)
+            return;
+
+        float baseAlpha = (0.55f + 0.4f * energy) * 0.95f;
+        nfloat maxRadiusX = bodyRect.Width / 2 + 8;
+        nfloat maxRadiusY = Lerp(stageHeight * 0.82f, 46f, progress);
+
+        foreach (RipplePulse ripple in _ripples)
+        {
+            float rippleProgress = Math.Clamp(ripple.Age / LifetimeSeconds, 0, 1);
+            float eased = 1 - MathF.Pow(1 - rippleProgress, 3);
+            nfloat radiusX = 5 + eased * (maxRadiusX - 5);
+            nfloat radiusY = radiusX * (maxRadiusY / maxRadiusX);
+            nfloat width = Lerp(4.6f, 1.4f, rippleProgress)
+                * scale
+                * (0.75f + ripple.Strength * 0.5f);
+            nfloat alpha = (nfloat)MathF.Pow(1 - rippleProgress, 1.6f)
+                * ripple.Strength
+                * baseAlpha;
+            if (alpha <= 0.01f || radiusY <= 0.5f)
+                continue;
+
+            CGRect ringRect = new(
+                centerX - radiusX,
+                originY - radiusY,
+                radiusX * 2,
+                radiusY * 2);
+            NSBezierPath ring = NSBezierPath.FromOvalInRect(ringRect);
+            DrawSoftStroke(
+                ring,
+                gradient.Sample(0.5f),
+                width * 2.8f,
+                (float)alpha * 0.3f,
+                9 * scale + width);
+            DrawGradientStroke(ring, bodyRect, gradient, width, alpha);
+        }
+    }
+
+    private readonly record struct RipplePulse(float Age, float Strength);
+}
