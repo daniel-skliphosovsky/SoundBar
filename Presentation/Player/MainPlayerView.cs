@@ -1,4 +1,6 @@
+using SoundBar.Domain.Library;
 using SoundBar.Domain.Playback;
+using SoundBar.Presentation.Library;
 using SoundBar.Presentation.Shared;
 using SoundBar.Presentation.Theming;
 
@@ -7,23 +9,28 @@ namespace SoundBar.Presentation.Player;
 [Register(nameof(MainPlayerView))]
 internal sealed class MainPlayerView : NSView
 {
-    private static readonly TimeSpan SkipInterval = TimeSpan.FromSeconds(10);
-
     private readonly NSVisualEffectView _glassEffect;
     private readonly PlayerButton _quitButton;
-    private readonly ArtworkView _artworkView;
-    private readonly TrackInfoView _trackInfoView;
-    private readonly SeekBarView _seekBar;
-    private readonly NSTextField _elapsedLabel;
-    private readonly NSTextField _durationLabel;
-    private readonly PlayerButton _skipBackButton;
-    private readonly PlayerButton _playButton;
-    private readonly PlayerButton _skipForwardButton;
     private readonly PlayerButton _openButton;
+    private readonly PlayerButton _libraryButton;
+    private readonly PlayerButton _orderButton;
+    private readonly PlaylistPickerView _pickerView;
+    private readonly LibraryListView _listView;
+    private readonly LibraryDisplaySettings _displaySettings;
 
-    public MainPlayerView()
+    private LibraryState _libraryState = LibraryState.Empty;
+    private PlaybackState _playbackState = PlaybackState.Empty;
+    private LibraryCollection _selection = LibraryCollection.AllTracks;
+    private LibraryListRow[] _activeRows = Array.Empty<LibraryListRow>();
+    private LibraryTrack[] _queueTracks = Array.Empty<LibraryTrack>();
+    private string? _currentTrackPath;
+    private string _queueSignature = string.Empty;
+
+    public MainPlayerView(LibraryDisplaySettings displaySettings)
         : base(new CGRect(0, 0, MainPanelLayout.Width, MainPanelLayout.Height))
     {
+        _displaySettings = displaySettings;
+
         _glassEffect = new NSVisualEffectView
         {
             Frame = Bounds,
@@ -34,70 +41,6 @@ internal sealed class MainPlayerView : NSView
             AutoresizingMask = NSViewResizingMask.WidthSizable | NSViewResizingMask.HeightSizable
         };
 
-        _quitButton = new PlayerButton(
-            PlayerButtonStyle.Plain,
-            AppSymbols.Power,
-            MainPanelLayout.QuitSymbolSize,
-            UiText.Quit,
-            new CGSize(MainPanelLayout.QuitButtonSize, MainPanelLayout.QuitButtonSize));
-        _quitButton.Pressed += () => QuitRequested?.Invoke();
-
-        _artworkView = new ArtworkView(new CGRect(
-            MainPanelLayout.ArtworkX,
-            MainPanelLayout.ArtworkY,
-            MainPanelLayout.ArtworkSize,
-            MainPanelLayout.ArtworkSize));
-
-        _trackInfoView = new TrackInfoView(
-            MainPanelLayout.TitleHeight,
-            MainPanelLayout.ArtistHeight,
-            MainPanelLayout.TitleY - MainPanelLayout.ArtistY - MainPanelLayout.ArtistHeight,
-            AppFonts.TrackTitle,
-            AppFonts.TrackSubtitle,
-            NSTextAlignment.Center);
-
-        _seekBar = new SeekBarView(new CGRect(
-            MainPanelLayout.SeekX,
-            MainPanelLayout.SeekY,
-            MainPanelLayout.SeekWidth,
-            MainPanelLayout.SeekHeight));
-        _seekBar.SeekRequested += fraction => SeekRequested?.Invoke(fraction);
-
-        _elapsedLabel = LabelFactory.Create(
-            UiText.FormatTime(TimeSpan.Zero),
-            AppFonts.Time,
-            AppColors.TextSecondary,
-            NSTextAlignment.Left);
-        _durationLabel = LabelFactory.Create(
-            UiText.FormatTime(TimeSpan.Zero),
-            AppFonts.Time,
-            AppColors.TextSecondary,
-            NSTextAlignment.Right);
-
-        _skipBackButton = new PlayerButton(
-            PlayerButtonStyle.Circle,
-            AppSymbols.SkipBack,
-            MainPanelLayout.SkipSymbolSize,
-            UiText.SkipBack,
-            new CGSize(MainPanelLayout.SkipButtonSize, MainPanelLayout.SkipButtonSize));
-        _skipBackButton.Pressed += () => SkipRequested?.Invoke(-SkipInterval);
-
-        _playButton = new PlayerButton(
-            PlayerButtonStyle.PrimaryCircle,
-            AppSymbols.Play,
-            MainPanelLayout.PlaySymbolSize,
-            UiText.Play,
-            new CGSize(MainPanelLayout.PlayButtonSize, MainPanelLayout.PlayButtonSize));
-        _playButton.Pressed += () => TogglePlayPauseRequested?.Invoke();
-
-        _skipForwardButton = new PlayerButton(
-            PlayerButtonStyle.Circle,
-            AppSymbols.SkipForward,
-            MainPanelLayout.SkipSymbolSize,
-            UiText.SkipForward,
-            new CGSize(MainPanelLayout.SkipButtonSize, MainPanelLayout.SkipButtonSize));
-        _skipForwardButton.Pressed += () => SkipRequested?.Invoke(SkipInterval);
-
         _openButton = new PlayerButton(
             PlayerButtonStyle.Circle,
             AppSymbols.Folder,
@@ -106,33 +49,104 @@ internal sealed class MainPlayerView : NSView
             new CGSize(MainPanelLayout.OpenButtonSize, MainPanelLayout.OpenButtonSize));
         _openButton.Pressed += () => OpenFileRequested?.Invoke();
 
-        AddSubview(_glassEffect);
-        AddSubview(_quitButton);
-        AddSubview(_artworkView);
-        AddSubview(_trackInfoView);
-        AddSubview(_seekBar);
-        AddSubview(_elapsedLabel);
-        AddSubview(_durationLabel);
-        AddSubview(_skipBackButton);
-        AddSubview(_playButton);
-        AddSubview(_skipForwardButton);
-        AddSubview(_openButton);
+        _libraryButton = new PlayerButton(
+            PlayerButtonStyle.Circle,
+            AppSymbols.Library,
+            MainPanelLayout.LibrarySymbolSize,
+            UiText.LibraryButton,
+            new CGSize(MainPanelLayout.LibraryButtonSize, MainPanelLayout.LibraryButtonSize));
+        _libraryButton.Pressed += () => LibraryRequested?.Invoke();
 
-        ApplyState(PlaybackState.Empty);
+        _quitButton = new PlayerButton(
+            PlayerButtonStyle.Plain,
+            AppSymbols.Power,
+            MainPanelLayout.QuitSymbolSize,
+            UiText.Quit,
+            new CGSize(MainPanelLayout.QuitButtonSize, MainPanelLayout.QuitButtonSize));
+        _quitButton.Pressed += () => QuitRequested?.Invoke();
+
+        _orderButton = new PlayerButton(
+            PlayerButtonStyle.Plain,
+            AppSymbols.PlaylistOrder,
+            MainPanelLayout.OrderSymbolSize,
+            UiText.PlaylistOrder,
+            new CGSize(MainPanelLayout.OrderButtonSize, MainPanelLayout.OrderButtonSize));
+        _orderButton.Pressed += () => PlaybackOrderToggleRequested?.Invoke();
+
+        _pickerView = new PlaylistPickerView(CGRect.Empty);
+        _pickerView.Clicked += OnPickerClicked;
+
+        _listView = new LibraryListView(CGRect.Empty);
+        _listView.RowActivated += OnRowActivated;
+        _listView.ContextMenuRequested += OnContextMenuRequested;
+        _listView.ShortcutRequested += OnShortcutRequested;
+
+        AddSubview(_glassEffect);
+        AddSubview(_openButton);
+        AddSubview(_libraryButton);
+        AddSubview(_orderButton);
+        AddSubview(_quitButton);
+        AddSubview(_pickerView);
+        AddSubview(_listView);
+
+        UpdateOrderButton(_playbackState);
+        RebuildContent(resetScroll: true);
     }
 
     public event Action? OpenFileRequested;
 
-    public event Action? TogglePlayPauseRequested;
-
-    public event Action<double>? SeekRequested;
-
-    public event Action<TimeSpan>? SkipRequested;
+    public event Action? LibraryRequested;
 
     public event Action? QuitRequested;
 
-    public void ApplyState(PlaybackState state) =>
-        ApplyDisplayState(PlayerDisplayStateFactory.CreateMain(state));
+    public event Action<IReadOnlyList<Track>, int>? PlayTracksRequested;
+
+    public event Action<string, int>? RatingChangeRequested;
+
+    public event Action<Track>? QueueInsertRequested;
+
+    public event Action<string>? QueueRemoveRequested;
+
+    public event Action? PlaybackOrderToggleRequested;
+
+    public override bool AcceptsFirstResponder() => true;
+
+    public void ApplyLibraryState(LibraryState state)
+    {
+        _libraryState = state;
+        bool selectionValid = LibraryPlaylistCatalog.Find(state, _selection) is not null;
+        if (!selectionValid)
+            _selection = LibraryCollection.AllTracks;
+
+        RebuildContent(resetScroll: !selectionValid);
+    }
+
+    public void ApplyPlaybackState(PlaybackState state)
+    {
+        _playbackState = state;
+        UpdateOrderButton(state);
+
+        string? trackPath = state.Track?.FilePath;
+        string queueSignature = BuildQueueSignature(state);
+        bool trackChanged = !string.Equals(_currentTrackPath, trackPath, StringComparison.Ordinal);
+        bool queueChanged = !string.Equals(_queueSignature, queueSignature, StringComparison.Ordinal);
+        if (!trackChanged && !queueChanged)
+            return;
+
+        _currentTrackPath = trackPath;
+        _queueSignature = queueSignature;
+        RebuildContent(resetScroll: false);
+    }
+
+    public void FocusContent() => _listView.FocusSelection();
+
+    public override void KeyDown(NSEvent theEvent)
+    {
+        if (_listView.HandleShortcutKey(theEvent.KeyCode))
+            return;
+
+        base.KeyDown(theEvent);
+    }
 
     public override void Layout()
     {
@@ -140,77 +154,292 @@ internal sealed class MainPlayerView : NSView
 
         _glassEffect.Frame = Bounds;
 
-        _quitButton.Frame = new CGRect(
-            MainPanelLayout.QuitButtonX,
-            MainPanelLayout.QuitButtonY,
-            MainPanelLayout.QuitButtonSize,
-            MainPanelLayout.QuitButtonSize);
         _openButton.Frame = new CGRect(
             MainPanelLayout.OpenButtonX,
             MainPanelLayout.OpenButtonY,
             MainPanelLayout.OpenButtonSize,
             MainPanelLayout.OpenButtonSize);
-
-        _artworkView.Frame = new CGRect(
-            MainPanelLayout.ArtworkX,
-            MainPanelLayout.ArtworkY,
-            MainPanelLayout.ArtworkSize,
-            MainPanelLayout.ArtworkSize);
-        _trackInfoView.Frame = new CGRect(
-            MainPanelLayout.HorizontalMargin,
-            MainPanelLayout.ArtistY,
-            MainPanelLayout.Width - MainPanelLayout.HorizontalMargin * 2,
-            MainPanelLayout.TitleY + MainPanelLayout.TitleHeight - MainPanelLayout.ArtistY);
-
-        _seekBar.Frame = new CGRect(
-            MainPanelLayout.SeekX,
-            MainPanelLayout.SeekY,
-            MainPanelLayout.SeekWidth,
-            MainPanelLayout.SeekHeight);
-        _elapsedLabel.Frame = new CGRect(
-            MainPanelLayout.HorizontalMargin,
-            MainPanelLayout.TimesY,
-            MainPanelLayout.TimesWidth,
-            MainPanelLayout.TimesHeight);
-        _durationLabel.Frame = new CGRect(
-            MainPanelLayout.Width - MainPanelLayout.HorizontalMargin - MainPanelLayout.TimesWidth,
-            MainPanelLayout.TimesY,
-            MainPanelLayout.TimesWidth,
-            MainPanelLayout.TimesHeight);
-
-        _skipBackButton.Frame = new CGRect(
-            MainPanelLayout.SkipBackX,
-            MainPanelLayout.SkipButtonY,
-            MainPanelLayout.SkipButtonSize,
-            MainPanelLayout.SkipButtonSize);
-        _playButton.Frame = new CGRect(
-            MainPanelLayout.PlayButtonX,
-            MainPanelLayout.PlayButtonY,
-            MainPanelLayout.PlayButtonSize,
-            MainPanelLayout.PlayButtonSize);
-        _skipForwardButton.Frame = new CGRect(
-            MainPanelLayout.SkipForwardX,
-            MainPanelLayout.SkipButtonY,
-            MainPanelLayout.SkipButtonSize,
-            MainPanelLayout.SkipButtonSize);
+        _libraryButton.Frame = new CGRect(
+            MainPanelLayout.LibraryButtonX,
+            MainPanelLayout.LibraryButtonY,
+            MainPanelLayout.LibraryButtonSize,
+            MainPanelLayout.LibraryButtonSize);
+        _orderButton.Frame = new CGRect(
+            MainPanelLayout.OrderButtonX,
+            MainPanelLayout.OrderButtonY,
+            MainPanelLayout.OrderButtonSize,
+            MainPanelLayout.OrderButtonSize);
+        _quitButton.Frame = new CGRect(
+            MainPanelLayout.QuitButtonX,
+            MainPanelLayout.QuitButtonY,
+            MainPanelLayout.QuitButtonSize,
+            MainPanelLayout.QuitButtonSize);
+        _pickerView.Frame = new CGRect(
+            MainPanelLayout.PickerX,
+            MainPanelLayout.PickerY,
+            MainPanelLayout.PickerWidth,
+            MainPanelLayout.PickerHeight);
+        _listView.Frame = new CGRect(
+            MainPanelLayout.ListInset,
+            MainPanelLayout.ListY,
+            MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
+            MainPanelLayout.ListHeight);
     }
 
-    private void ApplyDisplayState(PlayerDisplayState display)
+    private void OnPickerClicked(CGPoint point)
     {
-        _trackInfoView.Apply(display.Title, display.Subtitle);
-        LabelFactory.SetText(_elapsedLabel, display.ElapsedText);
-        LabelFactory.SetText(_durationLabel, display.DurationText);
+        RebuildContent(resetScroll: false);
 
-        _seekBar.IsEnabled = display.IsActive;
-        _seekBar.Progress = display.Progress;
+        NSMenu menu = new()
+        {
+            AutoEnablesItems = false
+        };
 
-        _playButton.Enabled = display.IsActive;
-        _skipBackButton.Enabled = display.IsActive;
-        _skipForwardButton.Enabled = display.IsActive;
+        NSMenuItem playItem = new(
+            UiText.Play,
+            (_, _) => PlaySelectedCollection())
+        {
+            Enabled = _queueTracks.Length > 0
+        };
+        NSImage? playImage = NSImage.GetSystemSymbol(AppSymbols.Play, null);
+        if (playImage is not null)
+        {
+            playImage.Template = true;
+            playItem.Image = playImage;
+        }
+        menu.AddItem(playItem);
+        menu.AddItem(NSMenuItem.SeparatorItem);
 
-        _playButton.SetSymbol(
-            display.IsPlaying ? AppSymbols.Pause : AppSymbols.Play,
-            display.IsPlaying ? UiText.Pause : UiText.Play);
-        _artworkView.Apply(display.Artwork, display.HasTrack);
+        foreach (LibraryPlaylistEntry entry in LibraryPlaylistCatalog.Enumerate(_libraryState))
+        {
+            LibraryCollection collection = entry.Collection;
+            NSMenuItem item = new(
+                entry.Name,
+                (_, _) =>
+                {
+                    if (collection == _selection)
+                        PlaySelectedCollection();
+                    else
+                        SelectCollection(collection);
+                })
+            {
+                State = collection == _selection ? NSCellStateValue.On : NSCellStateValue.Off
+            };
+            menu.AddItem(item);
+        }
+
+        menu.AddItem(NSMenuItem.SeparatorItem);
+        menu.AddItem(new NSMenuItem(
+            UiText.LibraryButton + "\u2026",
+            (_, _) => LibraryRequested?.Invoke()));
+
+        menu.PopUpMenu(null, point, _pickerView);
     }
+
+    private void SelectCollection(LibraryCollection collection)
+    {
+        _selection = collection;
+        RebuildContent(resetScroll: true);
+        FocusContent();
+    }
+
+    private void PlaySelectedCollection()
+    {
+        if (_queueTracks.Length == 0)
+            return;
+
+        Track[] playbackTracks = _queueTracks.Select(ToPlaybackTrack).ToArray();
+        PlayTracksRequested?.Invoke(playbackTracks, 0);
+    }
+
+    private void RebuildContent(bool resetScroll)
+    {
+        LibraryPlaylistEntry? entry = LibraryPlaylistCatalog.Find(_libraryState, _selection);
+        if (entry is null)
+        {
+            _selection = LibraryCollection.AllTracks;
+            entry = LibraryPlaylistCatalog.Find(_libraryState, _selection);
+        }
+
+        LibraryPlaylistContent content = LibraryPlaylistContentBuilder.Build(
+            _libraryState,
+            _selection,
+            LibraryRowAction.None,
+            _displaySettings,
+            _currentTrackPath);
+        List<LibraryListRow> rows = new(content.Rows);
+        if (content.Queue.Count == 0)
+            AddEmptyMessage(rows);
+
+        Dictionary<string, int> queuePositions = new(StringComparer.Ordinal);
+        for (int index = 0; index < _playbackState.Queue.Count; index++)
+            queuePositions.TryAdd(_playbackState.Queue[index].FilePath, index + 1);
+        foreach (LibraryListRow row in rows)
+        {
+            if (row.Kind == LibraryListRowKind.Track
+                && row.TrackPath is not null
+                && queuePositions.TryGetValue(row.TrackPath, out int position))
+            {
+                row.QueuePosition = position;
+            }
+        }
+
+        _queueTracks = content.Queue.ToArray();
+        _activeRows = rows.ToArray();
+        _listView.ApplyRows(_activeRows, resetScroll);
+        _pickerView.Apply(entry?.Name ?? UiText.AllTracks);
+    }
+
+    private void AddEmptyMessage(List<LibraryListRow> rows)
+    {
+        string title;
+        string subtitle;
+        switch (_selection.Kind)
+        {
+            case LibraryCollectionKind.Folder:
+                title = _libraryState.IsLoading ? UiText.ScanningTitle : UiText.EmptyFolderTitle;
+                subtitle = _libraryState.IsLoading ? UiText.ScanningSubtitle : UiText.EmptyFolderSubtitle;
+                break;
+
+            case LibraryCollectionKind.Playlist:
+                title = UiText.EmptyPlaylistTitle;
+                subtitle = UiText.EmptyPlaylistSubtitle;
+                break;
+
+            default:
+                title = _libraryState.IsLoading ? UiText.ScanningTitle : UiText.EmptyLibraryTitle;
+                subtitle = _libraryState.IsLoading ? UiText.ScanningSubtitle : UiText.EmptyLibrarySubtitle;
+                break;
+        }
+
+        rows.Add(new LibraryListRow
+        {
+            Kind = LibraryListRowKind.Message,
+            Title = title,
+            Subtitle = subtitle
+        });
+    }
+
+    private void OnRowActivated(int rowIndex)
+    {
+        if (rowIndex < 0 || rowIndex >= _activeRows.Length)
+            return;
+
+        LibraryListRow row = _activeRows[rowIndex];
+        if (row.Kind != LibraryListRowKind.Track
+            || row.TrackIndex < 0
+            || row.TrackIndex >= _queueTracks.Length)
+        {
+            return;
+        }
+
+        Track[] playbackTracks = _queueTracks.Select(ToPlaybackTrack).ToArray();
+        PlayTracksRequested?.Invoke(playbackTracks, row.TrackIndex);
+    }
+
+    private void OnContextMenuRequested(LibraryListRow row, CGPoint point, NSView view)
+    {
+        if (row.TrackPath is not string trackPath)
+            return;
+
+        NSMenu menu = new()
+        {
+            AutoEnablesItems = false
+        };
+
+        NSMenu ratingMenu = new();
+        int currentRating = _libraryState.RatingFor(trackPath);
+        for (int stars = 0; stars <= 5; stars++)
+        {
+            int value = stars;
+            ratingMenu.AddItem(new NSMenuItem(
+                UiText.FormatRatingChoice(value),
+                (_, _) => RatingChangeRequested?.Invoke(trackPath, value))
+            {
+                State = currentRating == value ? NSCellStateValue.On : NSCellStateValue.Off
+            });
+        }
+
+        NSMenuItem ratingRoot = new(UiText.Rating, (_, _) => { })
+        {
+            Submenu = ratingMenu
+        };
+        menu.AddItem(ratingRoot);
+        menu.AddItem(NSMenuItem.SeparatorItem);
+
+        bool queued = IsQueued(trackPath);
+        NSMenuItem insertItem = new(
+            UiText.InsertIntoQueue,
+            (_, _) => InsertIntoQueue(trackPath))
+        {
+            Enabled = !queued
+        };
+        SetShortcutHint(insertItem, "q");
+        menu.AddItem(insertItem);
+
+        NSMenuItem removeItem = new(
+            UiText.RemoveFromQueue,
+            (_, _) => QueueRemoveRequested?.Invoke(trackPath))
+        {
+            Enabled = queued
+        };
+        SetShortcutHint(removeItem, "w");
+        menu.AddItem(removeItem);
+
+        menu.PopUpMenu(null, point, view);
+    }
+
+    private void OnShortcutRequested(char key, LibraryListRow row)
+    {
+        if (row.TrackPath is not string trackPath)
+            return;
+
+        if (key == 'q')
+        {
+            if (!IsQueued(trackPath))
+                InsertIntoQueue(trackPath);
+        }
+        else if (key == 'w' && IsQueued(trackPath))
+        {
+            QueueRemoveRequested?.Invoke(trackPath);
+        }
+    }
+
+    private void InsertIntoQueue(string trackPath)
+    {
+        LibraryTrack? track = _libraryState.Tracks
+            .Concat(_libraryState.ExternalTracks)
+            .FirstOrDefault(item => string.Equals(item.FilePath, trackPath, StringComparison.Ordinal));
+        if (track is not null)
+            QueueInsertRequested?.Invoke(ToPlaybackTrack(track));
+    }
+
+    private bool IsQueued(string trackPath) =>
+        _playbackState.Queue.Any(track =>
+            string.Equals(track.FilePath, trackPath, StringComparison.Ordinal));
+
+    private void UpdateOrderButton(PlaybackState state)
+    {
+        bool shuffle = state.Order == PlaybackOrder.Shuffle;
+        _orderButton.SetSymbol(
+            shuffle ? AppSymbols.Shuffle : AppSymbols.PlaylistOrder,
+            shuffle ? UiText.ShuffleOrder : UiText.PlaylistOrder);
+    }
+
+    private static string BuildQueueSignature(PlaybackState state) =>
+        string.Join("\n", state.Queue.Select(track => track.FilePath));
+
+    private static void SetShortcutHint(NSMenuItem item, string key)
+    {
+        item.KeyEquivalent = key;
+        item.KeyEquivalentModifierMask = 0;
+    }
+
+    private static Track ToPlaybackTrack(LibraryTrack track) =>
+        new(
+            track.FilePath,
+            track.Title,
+            track.Artist,
+            track.Album,
+            track.Duration);
 }

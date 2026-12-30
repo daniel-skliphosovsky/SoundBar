@@ -41,9 +41,20 @@ internal sealed class SoundEffectEngine
 
     public void CycleColor() => Settings.CycleColor();
 
-    public void Update(AudioReactiveFrame frame, bool isPlaying, double expansion)
+    public void Update(
+        AudioReactiveFrame frame,
+        bool isPlaying,
+        bool hasTrack,
+        double expansion)
     {
         _expansion = (float)Math.Clamp(expansion, 0, 1);
+
+        if (!hasTrack)
+        {
+            _signal.SyncOnset(frame.OnsetSequence);
+            Clear();
+            return;
+        }
 
         long now = Stopwatch.GetTimestamp();
         float deltaSeconds = _lastTickTimestamp == 0
@@ -75,6 +86,13 @@ internal sealed class SoundEffectEngine
             _signal.Reset();
             _currentEffect.Reset();
         }
+    }
+
+    public void Clear()
+    {
+        _signal.Reset();
+        ResetEffects();
+        IsActive = false;
     }
 
     public void DrawOuter(

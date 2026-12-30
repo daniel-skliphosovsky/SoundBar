@@ -33,7 +33,7 @@ internal sealed class NotchController : IDisposable
     private double _expansion;
     private double _reveal;
     private bool _isExpanded;
-    private bool _isPlaying;
+    private bool _hasTrack;
     private bool _disposed;
 
     private NotchController(NotchGeometry geometry)
@@ -45,6 +45,8 @@ internal sealed class NotchController : IDisposable
         _view = new NotchView(new CGRect(0, 0, collapsedFrame.Width, collapsedFrame.Height), geometry);
         _view.TogglePlayPauseRequested += () => TogglePlayPauseRequested?.Invoke();
         _view.SeekRequested += fraction => SeekRequested?.Invoke(fraction);
+        _view.PreviousTrackRequested += () => PreviousTrackRequested?.Invoke();
+        _view.NextTrackRequested += () => NextTrackRequested?.Invoke();
         _view.EffectTypeChanged += UpdateRevealTarget;
 
         _panel = new NSPanel(
@@ -76,7 +78,6 @@ internal sealed class NotchController : IDisposable
             NotchLayout.GetShapeFrame(geometry, 0),
             NotchLayout.GetShapeFrame(geometry, 1));
         _hoverTracker.HoverChanged += OnHoverChanged;
-        _isPlaying = false;
         ApplyExpansion(0);
         ApplyReveal(0);
     }
@@ -84,6 +85,10 @@ internal sealed class NotchController : IDisposable
     public event Action? TogglePlayPauseRequested;
 
     public event Action<double>? SeekRequested;
+
+    public event Action? PreviousTrackRequested;
+
+    public event Action? NextTrackRequested;
 
     public static NotchController? TryCreate()
     {
@@ -111,7 +116,7 @@ internal sealed class NotchController : IDisposable
             return;
 
         _view.ApplyState(state);
-        _isPlaying = state.IsPlaying;
+        _hasTrack = state.Track is not null;
         UpdateRevealTarget();
     }
 
@@ -196,7 +201,7 @@ internal sealed class NotchController : IDisposable
         if (_disposed)
             return;
 
-        bool shouldReveal = _isExpanded && _isPlaying && _view.IsEffectEnabled;
+        bool shouldReveal = _isExpanded && _hasTrack && _view.IsEffectEnabled;
         AnimateRevealTo(shouldReveal ? 1 : 0);
     }
 
