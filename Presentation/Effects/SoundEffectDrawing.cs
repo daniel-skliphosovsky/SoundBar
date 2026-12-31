@@ -244,6 +244,9 @@ internal static class SoundEffectDrawing
         context.RestoreState();
     }
 
+    internal static nfloat GetSpreadScale(float intensity) =>
+        Lerp(0.45f, 1f, (nfloat)Math.Clamp(intensity, 0f, 1f));
+
     internal static nfloat Lerp(nfloat from, nfloat to, nfloat progress) =>
         from + (to - from) * progress;
 

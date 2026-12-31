@@ -1,0 +1,80 @@
+namespace SoundBar.Presentation.Library;
+
+internal sealed class LibraryDisplaySettings
+{
+    private const string ShowArtistKey = "SoundBar.Library.ShowArtist";
+    private const string ShowAlbumKey = "SoundBar.Library.ShowAlbum";
+    private const string ShowDurationKey = "SoundBar.Library.ShowDuration";
+    private const string ShowFolderKey = "SoundBar.Library.ShowFolder";
+
+    private readonly NSUserDefaults _defaults = NSUserDefaults.StandardUserDefaults;
+
+    private LibraryDisplaySettings()
+    {
+        ShowArtist = ReadBool(ShowArtistKey, true);
+        ShowAlbum = ReadBool(ShowAlbumKey, true);
+        ShowDuration = ReadBool(ShowDurationKey, true);
+        ShowFolder = ReadBool(ShowFolderKey, false);
+    }
+
+    public event EventHandler? Changed;
+
+    public bool ShowArtist { get; private set; }
+
+    public bool ShowAlbum { get; private set; }
+
+    public bool ShowDuration { get; private set; }
+
+    public bool ShowFolder { get; private set; }
+
+    public static LibraryDisplaySettings Load() => new();
+
+    public void SetShowArtist(bool value)
+    {
+        if (ShowArtist == value)
+            return;
+
+        ShowArtist = value;
+        WriteBool(ShowArtistKey, value);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetShowAlbum(bool value)
+    {
+        if (ShowAlbum == value)
+            return;
+
+        ShowAlbum = value;
+        WriteBool(ShowAlbumKey, value);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetShowDuration(bool value)
+    {
+        if (ShowDuration == value)
+            return;
+
+        ShowDuration = value;
+        WriteBool(ShowDurationKey, value);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void SetShowFolder(bool value)
+    {
+        if (ShowFolder == value)
+            return;
+
+        ShowFolder = value;
+        WriteBool(ShowFolderKey, value);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private bool ReadBool(string key, bool defaultValue)
+    {
+        string? value = _defaults.StringForKey(key);
+        return value is null ? defaultValue : value == "1";
+    }
+
+    private void WriteBool(string key, bool value) =>
+        _defaults.SetString(value ? "1" : "0", key);
+}

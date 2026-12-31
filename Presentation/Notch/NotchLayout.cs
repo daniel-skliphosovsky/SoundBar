@@ -13,15 +13,20 @@ internal static class NotchLayout
     public const int ExpandedCornerRadius = 28;
     public const int ExpandedTopFlare = 26;
 
-    public const int ContentHorizontalPadding = 22;
+    public const int ContentHorizontalPadding = 18;
     public const int ContentBottomPadding = 24;
-    public const int ArtworkSize = 60;
-    public const int ArtworkTextGap = 14;
-    public const int ControlsGap = 12;
+    public const int ArtworkSize = 56;
+    public const int ArtworkTextGap = 12;
+    public const int ControlsGap = 10;
     public const int PlayButtonSize = 40;
     public const int PlaySymbolSize = 18;
+    public const int TrackControlSize = 26;
+    public const int TrackControlSymbolSize = 12;
+    public const int ControlGap = 4;
     public const int SeekBarHeight = 14;
     public const int SeekBarY = 24;
+    public const int TimeWidth = 36;
+    public const int TimeGap = 3;
     public const int ArtistY = 44;
     public const int ArtistHeight = 18;
     public const int TitleY = 64;

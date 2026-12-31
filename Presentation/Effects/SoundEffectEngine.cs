@@ -6,11 +6,16 @@ namespace SoundBar.Presentation.Effects;
 internal sealed class SoundEffectEngine
 {
     private const double DefaultFrameSeconds = 1.0 / 60.0;
+    private const float VolumeAttackRate = 16f;
+    private const float VolumeReleaseRate = 6f;
+    private const float VolumeGain = 1.75f;
 
     private readonly SoundEffectCatalog _catalog;
     private readonly SoundEffectSignal _signal = new();
     private ISoundEffect? _currentEffect;
     private float _expansion;
+    private float _volume = 1f;
+    private bool _hasVolume;
     private long _lastTickTimestamp;
 
     public SoundEffectEngine(
@@ -41,9 +46,21 @@ internal sealed class SoundEffectEngine
 
     public void CycleColor() => Settings.CycleColor();
 
-    public void Update(AudioReactiveFrame frame, bool isPlaying, double expansion)
+    public void Update(
+        AudioReactiveFrame frame,
+        bool isPlaying,
+        bool hasTrack,
+        double expansion,
+        float systemVolume)
     {
         _expansion = (float)Math.Clamp(expansion, 0, 1);
+
+        if (!hasTrack)
+        {
+            _signal.SyncOnset(frame.OnsetSequence);
+            Clear();
+            return;
+        }
 
         long now = Stopwatch.GetTimestamp();
         float deltaSeconds = _lastTickTimestamp == 0
@@ -51,6 +68,8 @@ internal sealed class SoundEffectEngine
             : (float)((now - _lastTickTimestamp) / (double)Stopwatch.Frequency);
         _lastTickTimestamp = now;
         deltaSeconds = Math.Clamp(deltaSeconds, 0.001f, 0.08f);
+
+        UpdateVolume(systemVolume, deltaSeconds);
 
         if (_currentEffect is null)
         {
@@ -60,7 +79,7 @@ internal sealed class SoundEffectEngine
             return;
         }
 
-        _signal.Update(frame, deltaSeconds, out bool hasOnset, out float onsetStrength);
+        _signal.Update(frame, deltaSeconds, _volume, out bool hasOnset, out float onsetStrength);
         _currentEffect.Update(new SoundEffectUpdateContext(
             _signal,
             deltaSeconds,
@@ -75,6 +94,14 @@ internal sealed class SoundEffectEngine
             _signal.Reset();
             _currentEffect.Reset();
         }
+    }
+
+    public void Clear()
+    {
+        _signal.Reset();
+        ResetEffects();
+        _hasVolume = false;
+        IsActive = false;
     }
 
     public void DrawOuter(
@@ -118,7 +145,23 @@ internal sealed class SoundEffectEngine
             expansion,
             physicalNotchRect,
             Settings.Gradient,
-            _signal);
+            _signal,
+            _volume);
+
+    private void UpdateVolume(float systemVolume, float deltaSeconds)
+    {
+        float target = Math.Clamp(systemVolume * VolumeGain, 0f, 1f);
+        if (!_hasVolume)
+        {
+            _hasVolume = true;
+            _volume = target;
+            return;
+        }
+
+        float rate = target > _volume ? VolumeAttackRate : VolumeReleaseRate;
+        float response = 1 - MathF.Exp(-deltaSeconds * rate);
+        _volume += (target - _volume) * response;
+    }
 
     private void ResetEffects()
     {

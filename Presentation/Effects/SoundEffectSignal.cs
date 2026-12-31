@@ -82,22 +82,45 @@ internal sealed class SoundEffectSignal
     public void Update(
         AudioReactiveFrame frame,
         float deltaSeconds,
+        float volumeScale,
         out bool hasOnset,
         out float onsetStrength)
     {
+        volumeScale = Math.Clamp(volumeScale, 0f, 1f);
+
         if (frame.OnsetSequence < _lastOnsetSequence)
             _lastOnsetSequence = frame.OnsetSequence;
 
-        Level = Smooth(Level, Math.Clamp(frame.Level, 0, 1), deltaSeconds, LevelAttackRate, LevelReleaseRate);
-        Bass = Smooth(Bass, Math.Clamp(frame.Bass, 0, 1), deltaSeconds, LevelAttackRate, LevelReleaseRate);
-        Mid = Smooth(Mid, Math.Clamp(frame.Mid, 0, 1), deltaSeconds, LevelAttackRate, LevelReleaseRate);
-        Treble = Smooth(Treble, Math.Clamp(frame.Treble, 0, 1), deltaSeconds, LevelAttackRate, LevelReleaseRate);
+        Level = Smooth(
+            Level,
+            Math.Clamp(frame.Level, 0, 1) * volumeScale,
+            deltaSeconds,
+            LevelAttackRate,
+            LevelReleaseRate);
+        Bass = Smooth(
+            Bass,
+            Math.Clamp(frame.Bass, 0, 1) * volumeScale,
+            deltaSeconds,
+            LevelAttackRate,
+            LevelReleaseRate);
+        Mid = Smooth(
+            Mid,
+            Math.Clamp(frame.Mid, 0, 1) * volumeScale,
+            deltaSeconds,
+            LevelAttackRate,
+            LevelReleaseRate);
+        Treble = Smooth(
+            Treble,
+            Math.Clamp(frame.Treble, 0, 1) * volumeScale,
+            deltaSeconds,
+            LevelAttackRate,
+            LevelReleaseRate);
 
         float[] bands = frame.Bands;
         int bandCount = Math.Min(bands.Length, _bandLevels.Length);
         for (int band = 0; band < bandCount; band++)
         {
-            float target = Math.Clamp(bands[band], 0, 1);
+            float target = Math.Clamp(bands[band], 0, 1) * volumeScale;
             _bandLevels[band] = Smooth(_bandLevels[band], target, deltaSeconds, BandAttackRate, BandReleaseRate);
         }
 
@@ -111,9 +134,9 @@ internal sealed class SoundEffectSignal
         if (frame.OnsetSequence > _lastOnsetSequence)
         {
             _lastOnsetSequence = frame.OnsetSequence;
-            if (frame.OnsetStrength > 0)
+            if (frame.OnsetStrength > 0 && volumeScale > 0)
             {
-                onsetStrength = Math.Clamp(frame.OnsetStrength, 0.2f, 1f);
+                onsetStrength = Math.Clamp(frame.OnsetStrength, 0.2f, 1f) * volumeScale;
                 Pulse = MathF.Max(Pulse, onsetStrength);
                 hasOnset = true;
             }

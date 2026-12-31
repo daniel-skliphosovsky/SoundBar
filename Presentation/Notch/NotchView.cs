@@ -20,6 +20,7 @@ internal sealed class NotchView : NSView
     private double _effectReveal;
     private nfloat _shapeCornerRadius = NotchLayout.CollapsedCornerRadius;
     private bool _isPlaying;
+    private bool _hasTrack;
 
     public NotchView(CGRect frame, NotchGeometry geometry)
         : base(frame)
@@ -35,6 +36,8 @@ internal sealed class NotchView : NSView
         };
         _contentView.TogglePlayPauseRequested += () => TogglePlayPauseRequested?.Invoke();
         _contentView.SeekRequested += fraction => SeekRequested?.Invoke(fraction);
+        _contentView.PreviousTrackRequested += () => PreviousTrackRequested?.Invoke();
+        _contentView.NextTrackRequested += () => NextTrackRequested?.Invoke();
         _contentView.CycleEffectTypeRequested += OnCycleEffectType;
         _contentView.CycleEffectColorRequested += OnCycleEffectColor;
         _contentView.ApplyEffectSettings(_effectEngine.Settings);
@@ -47,6 +50,10 @@ internal sealed class NotchView : NSView
     public event Action? TogglePlayPauseRequested;
 
     public event Action<double>? SeekRequested;
+
+    public event Action? PreviousTrackRequested;
+
+    public event Action? NextTrackRequested;
 
     public event Action? EffectTypeChanged;
 
@@ -85,13 +92,20 @@ internal sealed class NotchView : NSView
     public void ApplyState(PlaybackState state)
     {
         _isPlaying = state.IsPlaying;
-        _contentView.ApplyState(PlayerDisplayStateFactory.CreateNotch(state));
+        _hasTrack = state.Track is not null;
+        if (!_hasTrack)
+        {
+            _effectEngine.Clear();
+            NeedsDisplay = true;
+        }
+
+        _contentView.ApplyState(state);
     }
 
-    public void UpdateAudioFrame(AudioReactiveFrame frame)
+    public void UpdateAudioFrame(AudioReactiveFrame frame, float systemVolume)
     {
         bool wasActive = _effectEngine.IsActive;
-        _effectEngine.Update(frame, _isPlaying, _expansion);
+        _effectEngine.Update(frame, _isPlaying, _hasTrack, _expansion, systemVolume);
 
         if (_effectEngine.IsActive || wasActive)
             NeedsDisplay = true;
@@ -123,10 +137,14 @@ internal sealed class NotchView : NSView
         nfloat flare = NotchLayout.GetTopFlare(_expansion);
         NSBezierPath shape = NotchShape.CreatePath(shapeRect, flare, _shapeCornerRadius);
 
-        _effectEngine.DrawOuter(shapeRect, _shapeCornerRadius, _expansion);
+        if (_hasTrack)
+            _effectEngine.DrawOuter(shapeRect, _shapeCornerRadius, _expansion);
 
         AppColors.NotchBackground.SetFill();
         shape.Fill();
+
+        if (!_hasTrack)
+            return;
 
         NSGraphicsContext? graphicsContext = NSGraphicsContext.CurrentContext;
         if (graphicsContext is null)

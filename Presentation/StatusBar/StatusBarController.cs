@@ -38,13 +38,26 @@ internal sealed class StatusBarController : NSObject
         InstallDismissMonitors();
     }
 
+    public event Action? PopoverWillShow;
+
     public bool IsPopoverOpen => _popover.Shown;
+
+    public CGRect GetStatusItemScreenRect()
+    {
+        NSStatusBarButton? button = _statusItem.Button;
+        if (button?.Window is null)
+            return CGRect.Empty;
+
+        CGRect rectInWindow = button.ConvertRectToView(button.Bounds, null);
+        return button.Window.ConvertRectToScreen(rectInWindow);
+    }
 
     public void ShowPopover()
     {
         if (_disposed || _popover.Shown)
             return;
 
+        PopoverWillShow?.Invoke();
         NSApplication.SharedApplication.Activate();
         _popover.Show(_statusItem.Button.Bounds, _statusItem.Button, NSRectEdge.MinYEdge);
     }

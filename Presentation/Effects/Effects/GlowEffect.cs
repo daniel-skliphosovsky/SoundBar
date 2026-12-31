@@ -18,7 +18,8 @@ internal sealed class GlowEffect : SoundEffectBase
             return;
 
         nfloat progress = context.Progress;
-        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        nfloat spread = GetSpreadScale(context.Intensity);
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress) * spread;
         bool collapsedStyle = progress < 0.35f;
         SoundEffectGradient gradient = context.Gradient;
         CGPath wallPath = CreateWallPath(context.ShapeRect, context.Expansion, context.CornerRadius);

@@ -6,7 +6,8 @@ internal readonly record struct SoundEffectRenderContext(
     double Expansion,
     CGRect PhysicalNotchRect,
     SoundEffectGradient Gradient,
-    SoundEffectSignal Signal)
+    SoundEffectSignal Signal,
+    float Intensity)
 {
     public nfloat Progress => (nfloat)Math.Clamp(Expansion, 0, 1);
 

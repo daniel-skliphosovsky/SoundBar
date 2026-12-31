@@ -35,6 +35,10 @@ internal static class PlayerButtonRenderer
             case PlayerButtonStyle.PrimaryCircle:
                 DrawPrimaryCircle(bounds, symbolName, symbolSize, isHovered, isPressed, enabled);
                 break;
+
+            case PlayerButtonStyle.FilledCircle:
+                DrawFilledCircle(bounds, symbolName, symbolSize, isHovered, isPressed, enabled);
+                break;
         }
     }
 
@@ -118,6 +122,30 @@ internal static class PlayerButtonRenderer
         }
 
         NSColor tint = enabled ? AppColors.DarkGlyph : AppColors.TextDisabled;
+        DrawSymbol(bounds, symbolName, symbolSize, tint);
+    }
+
+    private static void DrawFilledCircle(
+        CGRect bounds,
+        string symbolName,
+        nfloat symbolSize,
+        bool hovered,
+        bool pressed,
+        bool enabled)
+    {
+        CGRect rect = InsetCircle(bounds, CircleInset);
+        NSBezierPath path = NSBezierPath.FromOvalInRect(rect);
+        NSColor fill = !enabled
+            ? AppColors.SurfaceDisabled
+            : pressed
+                ? AppColors.White(0.12f)
+                : hovered
+                    ? AppColors.White(0.28f)
+                    : AppColors.White(0.2f);
+        fill.SetFill();
+        path.Fill();
+
+        NSColor tint = enabled ? AppColors.TextPrimary : AppColors.TextDisabled;
         DrawSymbol(bounds, symbolName, symbolSize, tint);
     }
 

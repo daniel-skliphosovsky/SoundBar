@@ -6,7 +6,8 @@ internal enum PlayerButtonStyle
 {
     Plain,
     Circle,
-    PrimaryCircle
+    PrimaryCircle,
+    FilledCircle
 }
 
 [Register(nameof(PlayerButton))]
@@ -39,6 +40,7 @@ internal sealed class PlayerButton : NSButton
         Target = this;
         Action = new Selector(nameof(OnPressed));
         ((NSView)this).AccessibilityLabel = accessibilityLabel;
+        ToolTip = accessibilityLabel;
     }
 
     public event Action? Pressed;
@@ -50,7 +52,10 @@ internal sealed class PlayerButton : NSButton
 
         _symbolName = symbolName;
         if (accessibilityLabel is not null)
+        {
             ((NSView)this).AccessibilityLabel = accessibilityLabel;
+            ToolTip = accessibilityLabel;
+        }
 
         NeedsDisplay = true;
     }
