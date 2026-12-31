@@ -8,6 +8,7 @@ using SoundBar.Presentation.Player;
 using SoundBar.Presentation.Services;
 using SoundBar.Presentation.Shared;
 using SoundBar.Presentation.StatusBar;
+using SoundBar.Presentation.Theming;
 
 namespace SoundBar.Presentation.App;
 
@@ -19,6 +20,7 @@ internal sealed class AppCoordinator : IDisposable
     private readonly PlaybackController _playbackController;
     private readonly LibraryService _libraryService;
     private readonly ISystemVolumeProvider _systemVolumeProvider;
+    private readonly WinterModeSettings _winterMode;
     private readonly HotkeySettings _hotkeys;
     private readonly MainPlayerView _mainView;
     private readonly LibraryWindowController _libraryWindowController;
@@ -34,11 +36,13 @@ internal sealed class AppCoordinator : IDisposable
         LibraryService libraryService,
         LibraryDisplaySettings displaySettings,
         ISystemVolumeProvider systemVolumeProvider,
+        WinterModeSettings winterMode,
         HotkeySettings hotkeys)
     {
         _playbackController = playbackController;
         _libraryService = libraryService;
         _systemVolumeProvider = systemVolumeProvider;
+        _winterMode = winterMode;
         _hotkeys = hotkeys;
         _playbackController.StateChanged += OnPlaybackStateChanged;
         _playbackController.TrackCompleted += OnTrackCompleted;
@@ -49,8 +53,9 @@ internal sealed class AppCoordinator : IDisposable
         _notchController?.SeekRequested += SeekToFraction;
         _notchController?.PreviousTrackRequested += OnPreviousTrackRequested;
         _notchController?.NextTrackRequested += OnNextTrackRequested;
+        _notchController?.ApplyWinterMode(winterMode.IsEnabled);
 
-        _mainView = new MainPlayerView(displaySettings, hotkeys);
+        _mainView = new MainPlayerView(displaySettings, winterMode, hotkeys);
         _mainView.OpenFileRequested += OnOpenFileRequested;
         _mainView.LibraryRequested += OnLibraryRequested;
         _mainView.PlayTracksRequested += OnMainPlayTracksRequested;
@@ -59,6 +64,7 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.QueueRemoveRequested += OnQueueRemoveRequested;
         _mainView.PlaybackOrderToggleRequested += OnPlaybackOrderToggleRequested;
         _mainView.QuitRequested += Quit;
+        _winterMode.Changed += OnWinterModeChanged;
 
         _libraryWindowController = new LibraryWindowController(libraryService);
         _libraryWindowController.PlayRequested += OnLibraryPlayRequested;
@@ -99,6 +105,7 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.QueueInsertRequested -= OnQueueInsertRequested;
         _mainView.QueueRemoveRequested -= OnQueueRemoveRequested;
         _mainView.PlaybackOrderToggleRequested -= OnPlaybackOrderToggleRequested;
+        _winterMode.Changed -= OnWinterModeChanged;
         _libraryWindowController.PlayRequested -= OnLibraryPlayRequested;
         _libraryWindowController.Dispose();
         _statusBarController.PopoverWillShow -= OnPopoverWillShow;
@@ -188,6 +195,17 @@ internal sealed class AppCoordinator : IDisposable
 
         _libraryWindowController.ApplyLibraryState(_libraryService.State);
         _mainView.ApplyLibraryState(_libraryService.State);
+    }
+
+    private void OnWinterModeChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+            return;
+
+        AppColors.WinterMode = _winterMode.IsEnabled;
+        _mainView.ApplyTheme();
+        _libraryWindowController.ApplyTheme();
+        _notchController?.ApplyWinterMode(_winterMode.IsEnabled);
     }
 
     private void OnPopoverWillShow()

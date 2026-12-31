@@ -11,26 +11,29 @@ internal sealed class PlayerSettingsView : NSView
     private static readonly nfloat SidePadding = 16;
     private static readonly nfloat PanelRadius = 12;
     private static readonly nfloat RowCornerRadius = 6;
-    private static readonly nfloat TitleTop = 18;
-    private static readonly nfloat TitleHeight = 20;
-    private static readonly nfloat DisplayLabelTop = 50;
-    private static readonly nfloat DisplayLabelHeight = 14;
-    private static readonly nfloat DisplayRowTop = 68;
-    private static readonly nfloat DisplayRowHeight = 30;
-    private static readonly nfloat DisplayRowSpacing = 4;
-    private static readonly nfloat QueueLabelTop = 216;
-    private static readonly nfloat QueueLabelHeight = 14;
-    private static readonly nfloat HotkeyRowTop = 234;
-    private static readonly nfloat HotkeyRowHeight = 36;
-    private static readonly nfloat HotkeyRowSpacing = 6;
-    private static readonly nfloat HintTop = 326;
-    private static readonly nfloat HintHeight = 14;
+    private static readonly nfloat TitleTop = 12;
+    private static readonly nfloat TitleHeight = 18;
+    private static readonly nfloat DisplayLabelTop = 40;
+    private static readonly nfloat LabelHeight = 14;
+    private static readonly nfloat DisplayRowTop = 58;
+    private static readonly nfloat DisplayRowHeight = 27;
+    private static readonly nfloat DisplayRowSpacing = 2;
+    private static readonly nfloat AppearanceLabelTop = 184;
+    private static readonly nfloat WinterRowTop = 202;
+    private static readonly nfloat WinterRowHeight = 28;
+    private static readonly nfloat QueueLabelTop = 242;
+    private static readonly nfloat HotkeyRowTop = 260;
+    private static readonly nfloat HotkeyRowHeight = 32;
+    private static readonly nfloat HotkeyRowSpacing = 4;
+    private static readonly nfloat HintTop = 338;
+    private static readonly nfloat HintHeight = 12;
     private static readonly nfloat CheckboxSize = 14;
     private static readonly nfloat KeyBadgeWidth = 112;
     private static readonly nfloat KeyBadgeHeight = 24;
     private static readonly nfloat KeyBadgeRadius = 6;
 
     private readonly HotkeySettings _hotkeys;
+    private readonly WinterModeSettings _winterMode;
     private readonly (string Title, Func<bool> IsChecked, Action<bool> SetChecked)[] _displayOptions;
     private NSTrackingArea? _trackingArea;
     private int _hoveredIndex = -1;
@@ -38,9 +41,11 @@ internal sealed class PlayerSettingsView : NSView
 
     public PlayerSettingsView(
         LibraryDisplaySettings displaySettings,
+        WinterModeSettings winterMode,
         HotkeySettings hotkeys)
         : base(CGRect.Empty)
     {
+        _winterMode = winterMode;
         _hotkeys = hotkeys;
         _displayOptions = new (string, Func<bool>, Action<bool>)[]
         {
@@ -113,6 +118,13 @@ internal sealed class PlayerSettingsView : NSView
             return;
         }
 
+        if (WinterRowRect.Contains(point))
+        {
+            _winterMode.Toggle();
+            NeedsDisplay = true;
+            return;
+        }
+
         for (int index = 0; index < 2; index++)
         {
             if (!HotkeyRowRect(index).Contains(point))
@@ -165,7 +177,7 @@ internal sealed class PlayerSettingsView : NSView
         LibraryDraw.DrawRoundedRect(
             panelRect,
             PanelRadius,
-            AppColors.Color(24, 24, 27),
+            AppColors.WinterMode ? AppColors.Color(12, 29, 46) : AppColors.Color(24, 24, 27),
             AppColors.BorderStrong);
 
         LibraryDraw.DrawText(
@@ -175,12 +187,17 @@ internal sealed class PlayerSettingsView : NSView
             AppColors.TextPrimary);
         LibraryDraw.DrawText(
             UiText.DisplaySectionTitle,
-            RectFromTop(DisplayLabelTop, DisplayLabelHeight, SidePadding + 2),
+            RectFromTop(DisplayLabelTop, LabelHeight, SidePadding + 2),
+            AppFonts.SettingsSubtitle,
+            AppColors.TextSecondary);
+        LibraryDraw.DrawText(
+            UiText.AppearanceSectionTitle,
+            RectFromTop(AppearanceLabelTop, LabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
             UiText.QueueShortcutsTitle,
-            RectFromTop(QueueLabelTop, QueueLabelHeight, SidePadding + 2),
+            RectFromTop(QueueLabelTop, LabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
@@ -190,6 +207,7 @@ internal sealed class PlayerSettingsView : NSView
             AppColors.TextDisabled);
 
         DrawDisplayOptions();
+        DrawWinterOption();
         DrawHotkeyShortcuts();
     }
 
@@ -197,54 +215,73 @@ internal sealed class PlayerSettingsView : NSView
     {
         for (int index = 0; index < _displayOptions.Length; index++)
         {
-            CGRect rowRect = DisplayRowRect(index);
-            bool hovered = index == _hoveredIndex;
-            if (hovered)
-            {
-                LibraryDraw.DrawRoundedRect(
-                    rowRect,
-                    RowCornerRadius,
-                    AppColors.HoverBackground);
-            }
-
-            bool isChecked = _displayOptions[index].IsChecked();
-            CGRect checkboxRect = new(
-                rowRect.X + 10,
-                rowRect.Y + (rowRect.Height - CheckboxSize) / 2,
-                CheckboxSize,
-                CheckboxSize);
-            if (isChecked)
-            {
-                LibraryDraw.DrawRoundedRect(
-                    checkboxRect,
-                    4,
-                    AppColors.TextPrimary,
-                    AppColors.TextPrimary);
-                LibraryDraw.DrawSymbol(
-                    AppSymbols.Checkmark,
-                    checkboxRect,
-                    9,
-                    AppColors.DarkGlyph);
-            }
-            else
-            {
-                LibraryDraw.DrawRoundedRect(
-                    checkboxRect,
-                    4,
-                    AppColors.White(0.04f),
-                    hovered ? AppColors.BorderStrong : AppColors.Border);
-            }
-
-            LibraryDraw.DrawText(
+            DrawCheckboxRow(
+                DisplayRowRect(index),
                 _displayOptions[index].Title,
-                new CGRect(
-                    rowRect.X + 34,
-                    rowRect.Y,
-                    rowRect.Width - 44,
-                    rowRect.Height),
-                AppFonts.SettingsItem,
-                isChecked || hovered ? AppColors.TextPrimary : AppColors.TextSecondary);
+                _displayOptions[index].IsChecked(),
+                _hoveredIndex == index);
         }
+    }
+
+    private void DrawWinterOption()
+    {
+        DrawCheckboxRow(
+            WinterRowRect,
+            UiText.WinterMode,
+            _winterMode.IsEnabled,
+            _hoveredIndex == _displayOptions.Length);
+    }
+
+    private static void DrawCheckboxRow(
+        CGRect rowRect,
+        string title,
+        bool isChecked,
+        bool hovered)
+    {
+        if (hovered)
+        {
+            LibraryDraw.DrawRoundedRect(
+                rowRect,
+                RowCornerRadius,
+                AppColors.HoverBackground);
+        }
+
+        CGRect checkboxRect = new(
+            rowRect.X + 10,
+            rowRect.Y + (rowRect.Height - CheckboxSize) / 2,
+            CheckboxSize,
+            CheckboxSize);
+        if (isChecked)
+        {
+            LibraryDraw.DrawRoundedRect(
+                checkboxRect,
+                4,
+                AppColors.Highlight,
+                AppColors.Highlight);
+            LibraryDraw.DrawSymbol(
+                AppSymbols.Checkmark,
+                checkboxRect,
+                9,
+                AppColors.DarkGlyph);
+        }
+        else
+        {
+            LibraryDraw.DrawRoundedRect(
+                checkboxRect,
+                4,
+                AppColors.White(0.04f),
+                hovered ? AppColors.BorderStrong : AppColors.Border);
+        }
+
+        LibraryDraw.DrawText(
+            title,
+            new CGRect(
+                rowRect.X + 34,
+                rowRect.Y,
+                rowRect.Width - 44,
+                rowRect.Height),
+            AppFonts.SettingsItem,
+            isChecked || hovered ? AppColors.TextPrimary : AppColors.TextSecondary);
     }
 
     private void DrawHotkeyShortcuts()
@@ -253,7 +290,7 @@ internal sealed class PlayerSettingsView : NSView
         {
             HotkeyAction action = ActionForRow(index);
             CGRect rowRect = HotkeyRowRect(index);
-            bool hovered = _hoveredIndex == _displayOptions.Length + index;
+            bool hovered = _hoveredIndex == _displayOptions.Length + 1 + index;
             bool capturing = _capturingAction == action;
             if (hovered || capturing)
             {
@@ -310,6 +347,8 @@ internal sealed class PlayerSettingsView : NSView
         return RectFromTop(top, DisplayRowHeight, SidePadding);
     }
 
+    private CGRect WinterRowRect => RectFromTop(WinterRowTop, WinterRowHeight, SidePadding);
+
     private CGRect HotkeyRowRect(int index)
     {
         nfloat top = HotkeyRowTop + index * (HotkeyRowHeight + HotkeyRowSpacing);
@@ -331,10 +370,13 @@ internal sealed class PlayerSettingsView : NSView
                 return index;
         }
 
+        if (WinterRowRect.Contains(point))
+            return _displayOptions.Length;
+
         for (int index = 0; index < 2; index++)
         {
             if (HotkeyRowRect(index).Contains(point))
-                return _displayOptions.Length + index;
+                return _displayOptions.Length + 1 + index;
         }
 
         return -1;

@@ -158,6 +158,8 @@ internal sealed class LibraryView : NSView
 
     public void FocusContent() => Window?.MakeFirstResponder(this);
 
+    public void ApplyTheme() => RefreshTheme(this);
+
     public void Detach()
     {
         if (_detached)
@@ -249,6 +251,13 @@ internal sealed class LibraryView : NSView
             8,
             width - SidebarWidth - 20,
             height - MainHeaderHeight - 14);
+    }
+
+    private static void RefreshTheme(NSView view)
+    {
+        view.NeedsDisplay = true;
+        foreach (NSView subview in view.Subviews)
+            RefreshTheme(subview);
     }
 
     private void OnSidebarSelectionChanged(LibraryCollection collection)

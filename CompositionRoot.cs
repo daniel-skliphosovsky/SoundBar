@@ -7,6 +7,7 @@ using SoundBar.Infrastructure.Settings;
 using SoundBar.Presentation.App;
 using SoundBar.Presentation.Library;
 using SoundBar.Presentation.Shared;
+using SoundBar.Presentation.Theming;
 
 namespace SoundBar;
 
@@ -18,6 +19,9 @@ internal static class CompositionRoot
         LibraryService libraryService = new(
             new JsonLibraryStore(),
             new FolderScanner(metadataProvider));
+        WinterModeSettings winterMode = WinterModeSettings.Load();
+        AppColors.WinterMode = winterMode.IsEnabled;
+
         JsonAppConfigStore configStore = new();
         AppConfig config = configStore.Load();
         HotkeySettings hotkeys = new(
@@ -37,6 +41,7 @@ internal static class CompositionRoot
             libraryService,
             LibraryDisplaySettings.Load(),
             new CoreAudioSystemVolumeProvider(),
+            winterMode,
             hotkeys);
     }
 }

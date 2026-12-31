@@ -31,6 +31,7 @@ internal sealed class MainPlayerView : NSView
 
     public MainPlayerView(
         LibraryDisplaySettings displaySettings,
+        WinterModeSettings winterMode,
         HotkeySettings hotkeys)
         : base(new CGRect(0, 0, MainPanelLayout.Width, MainPanelLayout.Height))
     {
@@ -96,7 +97,7 @@ internal sealed class MainPlayerView : NSView
         _listView.ContextMenuRequested += OnContextMenuRequested;
         _listView.ShortcutRequested += OnShortcutRequested;
 
-        _settingsView = new PlayerSettingsView(displaySettings, hotkeys)
+        _settingsView = new PlayerSettingsView(displaySettings, winterMode, hotkeys)
         {
             Hidden = true
         };
@@ -228,6 +229,8 @@ internal sealed class MainPlayerView : NSView
             MainPanelLayout.PickerY + MainPanelLayout.PickerHeight - MainPanelLayout.ListY);
     }
 
+    public void ApplyTheme() => RefreshTheme(this);
+
     private void OnSettingsPressed()
     {
         bool show = _settingsView.Hidden;
@@ -252,6 +255,13 @@ internal sealed class MainPlayerView : NSView
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
         RebuildContent(resetScroll: false);
+    }
+
+    private static void RefreshTheme(NSView view)
+    {
+        view.NeedsDisplay = true;
+        foreach (NSView subview in view.Subviews)
+            RefreshTheme(subview);
     }
 
     private void OnPickerClicked(CGPoint point)

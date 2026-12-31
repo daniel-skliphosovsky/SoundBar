@@ -124,6 +124,15 @@ internal sealed class LibraryWindowController : IDisposable
             _view.ApplyPlaybackState(state);
     }
 
+    public void ApplyTheme()
+    {
+        if (_disposed)
+            return;
+
+        _effectView.NeedsDisplay = true;
+        _view.ApplyTheme();
+    }
+
     public void Dispose()
     {
         if (_disposed)
