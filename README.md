@@ -2,7 +2,7 @@
 
 (NOTE) Автопереключение, кнопка настроек, хоткей, иконка удаления.
 
-Queue hotkeys are configured in `~/Library/Application Support/SoundBar/config.json` (`Q` / `W` by default). Keys: `A`–`Z`, `0`–`9`, `Space`; optional modifiers: `Cmd`, `Ctrl`, `Alt`, `Shift`.
+Display options and queue shortcuts are available from Settings in the menu bar. Queue hotkeys are stored in `~/Library/Application Support/SoundBar/config.json` (`Q` / `W` by default). Keys: `A`–`Z`, `0`–`9`, `Space`; optional modifiers: `Cmd`, `Ctrl`, `Alt`, `Shift`.
 
 - [x] Base menu bar interface
 - [x] Dynamic Island interface

@@ -17,6 +17,18 @@ internal sealed class LibraryDisplaySettings
         ShowFolder = ReadBool(ShowFolderKey, false);
     }
 
+    private LibraryDisplaySettings(
+        bool showArtist,
+        bool showAlbum,
+        bool showDuration,
+        bool showFolder)
+    {
+        ShowArtist = showArtist;
+        ShowAlbum = showAlbum;
+        ShowDuration = showDuration;
+        ShowFolder = showFolder;
+    }
+
     public event EventHandler? Changed;
 
     public bool ShowArtist { get; private set; }
@@ -26,6 +38,12 @@ internal sealed class LibraryDisplaySettings
     public bool ShowDuration { get; private set; }
 
     public bool ShowFolder { get; private set; }
+
+    public static LibraryDisplaySettings ShowAll { get; } = new(
+        showArtist: true,
+        showAlbum: true,
+        showDuration: true,
+        showFolder: true);
 
     public static LibraryDisplaySettings Load() => new();
 

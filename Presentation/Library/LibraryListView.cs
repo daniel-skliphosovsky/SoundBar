@@ -376,13 +376,11 @@ internal sealed class LibraryListView : NSView
                 AppColors.BorderStrong);
         }
 
-        string symbol = row.Action == LibraryRowAction.RemoveFromPlaylist
-            ? AppSymbols.Minus
-            : AppSymbols.Plus;
+        bool removeAction = row.Action == LibraryRowAction.RemoveFromPlaylist;
         LibraryDraw.DrawSymbol(
-            symbol,
+            removeAction ? AppSymbols.Close : AppSymbols.Plus,
             actionRect,
-            10,
+            removeAction ? 9 : 10,
             hovered || selected ? AppColors.TextPrimary : AppColors.TextDisabled);
     }
 

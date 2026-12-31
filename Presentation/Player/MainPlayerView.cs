@@ -14,8 +14,10 @@ internal sealed class MainPlayerView : NSView
     private readonly PlayerButton _openButton;
     private readonly PlayerButton _libraryButton;
     private readonly PlayerButton _orderButton;
+    private readonly PlayerButton _settingsButton;
     private readonly PlaylistPickerView _pickerView;
     private readonly LibraryListView _listView;
+    private readonly PlayerSettingsView _settingsView;
     private readonly LibraryDisplaySettings _displaySettings;
     private readonly HotkeySettings _hotkeys;
 
@@ -33,6 +35,7 @@ internal sealed class MainPlayerView : NSView
         : base(new CGRect(0, 0, MainPanelLayout.Width, MainPanelLayout.Height))
     {
         _displaySettings = displaySettings;
+        _displaySettings.Changed += OnDisplaySettingsChanged;
         _hotkeys = hotkeys;
 
         _glassEffect = new NSVisualEffectView
@@ -77,6 +80,14 @@ internal sealed class MainPlayerView : NSView
             new CGSize(MainPanelLayout.OrderButtonSize, MainPanelLayout.OrderButtonSize));
         _orderButton.Pressed += () => PlaybackOrderToggleRequested?.Invoke();
 
+        _settingsButton = new PlayerButton(
+            PlayerButtonStyle.Plain,
+            AppSymbols.Settings,
+            MainPanelLayout.SettingsSymbolSize,
+            UiText.Settings,
+            new CGSize(MainPanelLayout.SettingsButtonSize, MainPanelLayout.SettingsButtonSize));
+        _settingsButton.Pressed += OnSettingsPressed;
+
         _pickerView = new PlaylistPickerView(CGRect.Empty);
         _pickerView.Clicked += OnPickerClicked;
 
@@ -85,13 +96,21 @@ internal sealed class MainPlayerView : NSView
         _listView.ContextMenuRequested += OnContextMenuRequested;
         _listView.ShortcutRequested += OnShortcutRequested;
 
+        _settingsView = new PlayerSettingsView(displaySettings, hotkeys)
+        {
+            Hidden = true
+        };
+        _settingsView.CloseRequested += OnSettingsCloseRequested;
+
         AddSubview(_glassEffect);
         AddSubview(_openButton);
         AddSubview(_libraryButton);
         AddSubview(_orderButton);
+        AddSubview(_settingsButton);
         AddSubview(_quitButton);
         AddSubview(_pickerView);
         AddSubview(_listView);
+        AddSubview(_settingsView);
 
         UpdateOrderButton(_playbackState);
         RebuildContent(resetScroll: true);
@@ -144,6 +163,15 @@ internal sealed class MainPlayerView : NSView
 
     public void FocusContent() => _listView.FocusSelection();
 
+    public void CloseSettings()
+    {
+        if (_settingsView.Hidden)
+            return;
+
+        _settingsView.Hidden = true;
+        _settingsView.ResetCapture();
+    }
+
     public override void KeyDown(NSEvent theEvent)
     {
         if (_listView.HandleShortcutKey(theEvent))
@@ -173,6 +201,11 @@ internal sealed class MainPlayerView : NSView
             MainPanelLayout.OrderButtonY,
             MainPanelLayout.OrderButtonSize,
             MainPanelLayout.OrderButtonSize);
+        _settingsButton.Frame = new CGRect(
+            MainPanelLayout.SettingsButtonX,
+            MainPanelLayout.SettingsButtonY,
+            MainPanelLayout.SettingsButtonSize,
+            MainPanelLayout.SettingsButtonSize);
         _quitButton.Frame = new CGRect(
             MainPanelLayout.QuitButtonX,
             MainPanelLayout.QuitButtonY,
@@ -188,6 +221,37 @@ internal sealed class MainPlayerView : NSView
             MainPanelLayout.ListY,
             MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
             MainPanelLayout.ListHeight);
+        _settingsView.Frame = new CGRect(
+            MainPanelLayout.ListInset,
+            MainPanelLayout.ListY,
+            MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
+            MainPanelLayout.PickerY + MainPanelLayout.PickerHeight - MainPanelLayout.ListY);
+    }
+
+    private void OnSettingsPressed()
+    {
+        bool show = _settingsView.Hidden;
+        _settingsView.Hidden = !show;
+        _settingsView.ResetCapture();
+        if (show)
+        {
+            Window?.MakeFirstResponder(_settingsView);
+        }
+        else
+        {
+            FocusContent();
+        }
+    }
+
+    private void OnSettingsCloseRequested()
+    {
+        CloseSettings();
+        FocusContent();
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
+    {
+        RebuildContent(resetScroll: false);
     }
 
     private void OnPickerClicked(CGPoint point)

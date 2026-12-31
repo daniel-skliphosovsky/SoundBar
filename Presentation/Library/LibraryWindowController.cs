@@ -21,13 +21,10 @@ internal sealed class LibraryWindowController : IDisposable
     private bool _hasPositioned;
     private bool _disposed;
 
-    public LibraryWindowController(
-        LibraryService libraryService,
-        LibraryDisplaySettings displaySettings,
-        HotkeySettings hotkeys)
+    public LibraryWindowController(LibraryService libraryService)
     {
         _libraryService = libraryService;
-        _view = new LibraryView(displaySettings, hotkeys);
+        _view = new LibraryView();
         _view.CloseRequested += Close;
         _view.AddFolderRequested += OnAddFolderRequested;
         _view.NewPlaylistRequested += OnNewPlaylistRequested;
@@ -112,7 +109,6 @@ internal sealed class LibraryWindowController : IDisposable
         if (_disposed)
             return;
 
-        _view.ClosePopovers();
         _window.OrderOut(null);
     }
 

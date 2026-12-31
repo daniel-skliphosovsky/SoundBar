@@ -60,10 +60,7 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.PlaybackOrderToggleRequested += OnPlaybackOrderToggleRequested;
         _mainView.QuitRequested += Quit;
 
-        _libraryWindowController = new LibraryWindowController(
-            libraryService,
-            displaySettings,
-            hotkeys);
+        _libraryWindowController = new LibraryWindowController(libraryService);
         _libraryWindowController.PlayRequested += OnLibraryPlayRequested;
         _libraryWindowController.ApplyLibraryState(_libraryService.State);
 
@@ -198,6 +195,7 @@ internal sealed class AppCoordinator : IDisposable
         if (_disposed)
             return;
 
+        _mainView.CloseSettings();
         _mainView.ApplyLibraryState(_libraryService.State);
         ApplyState();
     }

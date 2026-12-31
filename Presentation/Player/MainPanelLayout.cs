@@ -23,6 +23,11 @@ internal static class MainPanelLayout
     public const int OrderButtonY = HeaderCenterY - OrderButtonSize / 2;
     public const int OrderSymbolSize = 13;
 
+    public const int SettingsButtonSize = 28;
+    public const int SettingsButtonX = OrderButtonX - 4 - SettingsButtonSize;
+    public const int SettingsButtonY = HeaderCenterY - SettingsButtonSize / 2;
+    public const int SettingsSymbolSize = 13;
+
     public const int QuitButtonSize = 28;
     public const int QuitButtonX = Width - HorizontalMargin - QuitButtonSize;
     public const int QuitButtonY = HeaderCenterY - QuitButtonSize / 2;

@@ -18,10 +18,17 @@ internal static class CompositionRoot
         LibraryService libraryService = new(
             new JsonLibraryStore(),
             new FolderScanner(metadataProvider));
-        AppConfig config = new JsonAppConfigStore().Load();
+        JsonAppConfigStore configStore = new();
+        AppConfig config = configStore.Load();
         HotkeySettings hotkeys = new(
             config.Hotkeys.InsertIntoQueue,
-            config.Hotkeys.RemoveFromQueue);
+            config.Hotkeys.RemoveFromQueue,
+            (insertIntoQueue, removeFromQueue) =>
+            {
+                config.Hotkeys.InsertIntoQueue = insertIntoQueue;
+                config.Hotkeys.RemoveFromQueue = removeFromQueue;
+                configStore.Save(config);
+            });
 
         return new AppCoordinator(
             new PlaybackController(

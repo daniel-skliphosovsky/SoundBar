@@ -26,7 +26,7 @@ internal static class UiText
     public const string Library = "Library";
     public const string LibraryButton = "Manage playlists";
     public const string Close = "Close";
-    public const string Settings = "Display settings";
+    public const string Settings = "Settings";
     public const string AddFolder = "Add Folder";
     public const string NewPlaylist = "New Playlist";
     public const string AddToPlaylist = "Add to Playlist";
@@ -49,6 +49,9 @@ internal static class UiText
     public const string ShowFolder = "Folder name";
     public const string DisplaySectionTitle = "Display";
     public const string DisplaySectionSubtitle = "Choose track details to show";
+    public const string QueueShortcutsTitle = "Queue shortcuts";
+    public const string HotkeyCapturePrompt = "Press keys…";
+    public const string HotkeySettingsHint = "Click a shortcut and press keys. Esc cancels.";
     public const string FolderPanelTitle = "Choose Music Folder";
     public const string FolderPanelMessage = "Artist folders become artists, nested folders become albums, and audio files become tracks";
     public const string FolderPanelPrompt = "Add Folder";

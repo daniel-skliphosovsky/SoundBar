@@ -28,7 +28,7 @@ public sealed class JsonAppConfigStore
                 if (!File.Exists(_filePath))
                 {
                     AppConfig defaults = CreateDefault();
-                    Save(defaults);
+                    SaveCore(defaults);
                     return defaults;
                 }
 
@@ -54,7 +54,15 @@ public sealed class JsonAppConfigStore
         }
     }
 
-    private void Save(AppConfig config)
+    public void Save(AppConfig config)
+    {
+        lock (_sync)
+        {
+            SaveCore(config);
+        }
+    }
+
+    private void SaveCore(AppConfig config)
     {
         string? directory = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrWhiteSpace(directory))

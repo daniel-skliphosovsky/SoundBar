@@ -14,7 +14,6 @@ internal sealed class LibraryView : NSView
 
     private static readonly nfloat SidebarWidth = 196;
     private static readonly nfloat SidebarHeaderHeight = 50;
-    private static readonly nfloat SidebarFooterHeight = 40;
     private static readonly nfloat MainHeaderHeight = 68;
     private static readonly nfloat MainMargin = 20;
     private static readonly nfloat ActionButtonSize = 28;
@@ -23,13 +22,10 @@ internal sealed class LibraryView : NSView
     private static readonly nfloat AddTracksButtonHeight = 28;
     private static readonly nfloat CloseButtonSize = 22;
 
-    private readonly LibraryDisplaySettings _displaySettings;
     private readonly LibrarySidebarView _sidebarView;
     private readonly LibraryListView _listView;
-    private readonly LibrarySettingsPopover _settingsPopover;
     private readonly NSTextField _titleLabel;
     private readonly NSTextField _subtitleLabel;
-    private readonly PlayerButton _settingsButton;
     private readonly PlayerButton _closeButton;
     private readonly LibraryTextButton _addTracksButton;
     private readonly PlayerButton _renameButton;
@@ -42,19 +38,14 @@ internal sealed class LibraryView : NSView
     private string? _currentTrackPath;
     private bool _detached;
 
-    public LibraryView(
-        LibraryDisplaySettings displaySettings,
-        HotkeySettings hotkeys)
+    public LibraryView()
         : base(new CGRect(0, 0, PanelWidth, PanelHeight))
     {
-        _displaySettings = displaySettings;
-        _displaySettings.Changed += OnDisplaySettingsChanged;
-
         _sidebarView = new LibrarySidebarView(CGRect.Empty);
         _sidebarView.SelectionChanged += OnSidebarSelectionChanged;
         _sidebarView.ActionRequested += OnSidebarActionRequested;
 
-        _listView = new LibraryListView(CGRect.Empty, hotkeys);
+        _listView = new LibraryListView(CGRect.Empty);
         _listView.RowActivated += OnRowActivated;
         _listView.RowActionRequested += OnRowActionRequested;
 
@@ -68,14 +59,6 @@ internal sealed class LibraryView : NSView
             AppFonts.WindowSubtitle,
             AppColors.TextSecondary,
             NSTextAlignment.Left);
-
-        _settingsButton = new PlayerButton(
-            PlayerButtonStyle.Plain,
-            AppSymbols.Settings,
-            15,
-            UiText.Settings,
-            new CGSize(26, 26));
-        _settingsButton.Pressed += ToggleSettings;
 
         _closeButton = new PlayerButton(
             PlayerButtonStyle.FilledCircle,
@@ -111,14 +94,12 @@ internal sealed class LibraryView : NSView
         AddSubview(_sidebarView);
         AddSubview(_titleLabel);
         AddSubview(_subtitleLabel);
-        AddSubview(_settingsButton);
         AddSubview(_closeButton);
         AddSubview(_addTracksButton);
         AddSubview(_renameButton);
         AddSubview(_deleteButton);
         AddSubview(_listView);
 
-        _settingsPopover = new LibrarySettingsPopover(displaySettings);
         UpdateHeaderAndActions();
     }
 
@@ -177,21 +158,17 @@ internal sealed class LibraryView : NSView
 
     public void FocusContent() => Window?.MakeFirstResponder(this);
 
-    public void ClosePopovers() => _settingsPopover.Close();
-
     public void Detach()
     {
         if (_detached)
             return;
 
         _detached = true;
-        _displaySettings.Changed -= OnDisplaySettingsChanged;
         _sidebarView.SelectionChanged -= OnSidebarSelectionChanged;
         _sidebarView.ActionRequested -= OnSidebarActionRequested;
         _listView.RowActivated -= OnRowActivated;
         _listView.RowActionRequested -= OnRowActionRequested;
         _addTracksButton.Pressed -= OnAddTracksRequested;
-        _settingsPopover.Dispose();
     }
 
     public override void DrawRect(CGRect dirtyRect)
@@ -202,7 +179,6 @@ internal sealed class LibraryView : NSView
         AppColors.Border.SetFill();
         NSGraphics.RectFill(new CGRect(SidebarWidth - 1, 0, 1, Bounds.Height));
         NSGraphics.RectFill(new CGRect(0, Bounds.Height - SidebarHeaderHeight, SidebarWidth, 1));
-        NSGraphics.RectFill(new CGRect(0, SidebarFooterHeight, SidebarWidth, 1));
         NSGraphics.RectFill(new CGRect(
             SidebarWidth,
             Bounds.Height - MainHeaderHeight,
@@ -225,9 +201,9 @@ internal sealed class LibraryView : NSView
 
         _sidebarView.Frame = new CGRect(
             0,
-            SidebarFooterHeight,
+            0,
             SidebarWidth,
-            height - SidebarHeaderHeight - SidebarFooterHeight);
+            height - SidebarHeaderHeight);
 
         nfloat headerCenterY = height - SidebarHeaderHeight / 2;
         _closeButton.Frame = new CGRect(
@@ -235,12 +211,6 @@ internal sealed class LibraryView : NSView
             headerCenterY - CloseButtonSize / 2,
             CloseButtonSize,
             CloseButtonSize);
-
-        _settingsButton.Frame = new CGRect(
-            12,
-            (SidebarFooterHeight - 26) / 2,
-            26,
-            26);
 
         nfloat contentX = SidebarWidth + 22;
         nfloat titleX = contentX;
@@ -279,22 +249,6 @@ internal sealed class LibraryView : NSView
             8,
             width - SidebarWidth - 20,
             height - MainHeaderHeight - 14);
-    }
-
-    private void ToggleSettings()
-    {
-        if (_detached)
-            return;
-
-        _settingsPopover.Show(_settingsButton);
-    }
-
-    private void OnDisplaySettingsChanged(object? sender, EventArgs e)
-    {
-        if (_detached)
-            return;
-
-        RebuildContent(resetScroll: false, updateSidebar: false);
     }
 
     private void OnSidebarSelectionChanged(LibraryCollection collection)
@@ -390,7 +344,7 @@ internal sealed class LibraryView : NSView
             _state,
             _selection,
             action,
-            _displaySettings,
+            LibraryDisplaySettings.ShowAll,
             _currentTrackPath);
 
         List<LibraryListRow> rows = new(content.Rows);
