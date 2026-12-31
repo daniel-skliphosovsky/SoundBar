@@ -56,7 +56,8 @@ internal sealed class RippleEffect : SoundEffectBase
             return;
 
         nfloat progress = context.Progress;
-        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        nfloat spread = GetSpreadScale(context.Intensity);
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress) * spread;
         CGRect bodyRect = context.BodyRect;
         CGRect stageRect = context.StageRect;
         nfloat centerX = bodyRect.X + bodyRect.Width / 2;
@@ -70,10 +71,12 @@ internal sealed class RippleEffect : SoundEffectBase
         CGContext cg = graphicsContext.CGContext;
         nfloat bloomRadiusX = bodyRect.Width
             * (0.16f + 0.17f * (nfloat)melodyVocal)
-            * (0.82f + 0.18f * progress);
+            * (0.82f + 0.18f * progress)
+            * spread;
         nfloat bloomRadiusY = stageHeight
             * (0.5f + 0.4f * (nfloat)melodyVocal)
-            * (0.84f + 0.16f * progress);
+            * (0.84f + 0.16f * progress)
+            * spread;
         float bloomAlpha = Math.Clamp(
             0.12f * melodyVocal + 0.6f * melodyVocal * melodyVocal,
             0,
@@ -105,8 +108,8 @@ internal sealed class RippleEffect : SoundEffectBase
             return;
 
         float baseAlpha = (0.55f + 0.4f * melodyVocal) * 0.95f;
-        nfloat maxRadiusX = bodyRect.Width / 2 + 8;
-        nfloat maxRadiusY = Lerp(stageHeight * 0.82f, 46f, progress);
+        nfloat maxRadiusX = (bodyRect.Width / 2 + 8) * spread;
+        nfloat maxRadiusY = Lerp(stageHeight * 0.82f, 46f, progress) * spread;
 
         foreach (RipplePulse ripple in _ripples)
         {

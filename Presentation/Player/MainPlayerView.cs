@@ -17,6 +17,7 @@ internal sealed class MainPlayerView : NSView
     private readonly PlaylistPickerView _pickerView;
     private readonly LibraryListView _listView;
     private readonly LibraryDisplaySettings _displaySettings;
+    private readonly HotkeySettings _hotkeys;
 
     private LibraryState _libraryState = LibraryState.Empty;
     private PlaybackState _playbackState = PlaybackState.Empty;
@@ -26,10 +27,13 @@ internal sealed class MainPlayerView : NSView
     private string? _currentTrackPath;
     private string _queueSignature = string.Empty;
 
-    public MainPlayerView(LibraryDisplaySettings displaySettings)
+    public MainPlayerView(
+        LibraryDisplaySettings displaySettings,
+        HotkeySettings hotkeys)
         : base(new CGRect(0, 0, MainPanelLayout.Width, MainPanelLayout.Height))
     {
         _displaySettings = displaySettings;
+        _hotkeys = hotkeys;
 
         _glassEffect = new NSVisualEffectView
         {
@@ -76,7 +80,7 @@ internal sealed class MainPlayerView : NSView
         _pickerView = new PlaylistPickerView(CGRect.Empty);
         _pickerView.Clicked += OnPickerClicked;
 
-        _listView = new LibraryListView(CGRect.Empty);
+        _listView = new LibraryListView(CGRect.Empty, hotkeys);
         _listView.RowActivated += OnRowActivated;
         _listView.ContextMenuRequested += OnContextMenuRequested;
         _listView.ShortcutRequested += OnShortcutRequested;
@@ -142,7 +146,7 @@ internal sealed class MainPlayerView : NSView
 
     public override void KeyDown(NSEvent theEvent)
     {
-        if (_listView.HandleShortcutKey(theEvent.KeyCode))
+        if (_listView.HandleShortcutKey(theEvent))
             return;
 
         base.KeyDown(theEvent);
@@ -374,7 +378,7 @@ internal sealed class MainPlayerView : NSView
         {
             Enabled = !queued
         };
-        SetShortcutHint(insertItem, "q");
+        SetShortcutHint(insertItem, _hotkeys.InsertIntoQueue);
         menu.AddItem(insertItem);
 
         NSMenuItem removeItem = new(
@@ -383,25 +387,25 @@ internal sealed class MainPlayerView : NSView
         {
             Enabled = queued
         };
-        SetShortcutHint(removeItem, "w");
+        SetShortcutHint(removeItem, _hotkeys.RemoveFromQueue);
         menu.AddItem(removeItem);
 
         menu.PopUpMenu(null, point, view);
     }
 
-    private void OnShortcutRequested(char key, LibraryListRow row)
+    private void OnShortcutRequested(HotkeyAction action, LibraryListRow row)
     {
         if (row.TrackPath is not string trackPath)
             return;
 
-        if (key == 'q')
+        switch (action)
         {
-            if (!IsQueued(trackPath))
+            case HotkeyAction.InsertIntoQueue when !IsQueued(trackPath):
                 InsertIntoQueue(trackPath);
-        }
-        else if (key == 'w' && IsQueued(trackPath))
-        {
-            QueueRemoveRequested?.Invoke(trackPath);
+                break;
+            case HotkeyAction.RemoveFromQueue when IsQueued(trackPath):
+                QueueRemoveRequested?.Invoke(trackPath);
+                break;
         }
     }
 
@@ -429,10 +433,10 @@ internal sealed class MainPlayerView : NSView
     private static string BuildQueueSignature(PlaybackState state) =>
         string.Join("\n", state.Queue.Select(track => track.FilePath));
 
-    private static void SetShortcutHint(NSMenuItem item, string key)
+    private static void SetShortcutHint(NSMenuItem item, HotkeyGesture gesture)
     {
-        item.KeyEquivalent = key;
-        item.KeyEquivalentModifierMask = 0;
+        item.KeyEquivalent = gesture.KeyEquivalent;
+        item.KeyEquivalentModifierMask = gesture.Modifiers;
     }
 
     private static Track ToPlaybackTrack(LibraryTrack track) =>

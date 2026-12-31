@@ -15,9 +15,7 @@ internal sealed class LibraryListView : NSView
     private static readonly nfloat StarSize = 10;
     private static readonly nfloat StarGap = 1.5f;
     private static readonly nfloat QueueBadgeWidth = 30;
-    private const ushort QKeyCode = 12;
-    private const ushort WKeyCode = 13;
-
+    private readonly HotkeySettings _hotkeys;
     private readonly List<LibraryListRow> _rows = new();
     private readonly List<nfloat> _rowTops = new();
     private readonly List<nfloat> _rowHeights = new();
@@ -28,9 +26,10 @@ internal sealed class LibraryListView : NSView
     private int _selectedIndex = -1;
     private string? _selectedTrackPath;
 
-    public LibraryListView(CGRect frame)
+    public LibraryListView(CGRect frame, HotkeySettings? hotkeys = null)
         : base(frame)
     {
+        _hotkeys = hotkeys ?? HotkeySettings.Default;
         ((NSView)this).AccessibilityLabel = UiText.Library;
     }
 
@@ -40,7 +39,7 @@ internal sealed class LibraryListView : NSView
 
     public event Action<LibraryListRow, CGPoint, NSView>? ContextMenuRequested;
 
-    public event Action<char, LibraryListRow>? ShortcutRequested;
+    public event Action<HotkeyAction, LibraryListRow>? ShortcutRequested;
 
     public override bool AcceptsFirstResponder() => true;
 
@@ -66,25 +65,22 @@ internal sealed class LibraryListView : NSView
         Window?.MakeFirstResponder(this);
     }
 
-    public bool HandleShortcutKey(ushort keyCode)
+    public bool HandleShortcutKey(NSEvent theEvent)
     {
         if (_selectedIndex < 0 || _selectedIndex >= _rows.Count)
             return false;
 
-        char? key = keyCode switch
-        {
-            QKeyCode => 'q',
-            WKeyCode => 'w',
-            _ => null
-        };
-        if (key is null)
+        HotkeyAction? action = _hotkeys.Resolve(
+            theEvent.KeyCode,
+            theEvent.ModifierFlags);
+        if (action is null)
             return false;
 
         LibraryListRow row = _rows[_selectedIndex];
         if (row.Kind != LibraryListRowKind.Track)
             return false;
 
-        ShortcutRequested?.Invoke(key.Value, row);
+        ShortcutRequested?.Invoke(action.Value, row);
         return true;
     }
 
@@ -177,7 +173,7 @@ internal sealed class LibraryListView : NSView
 
     public override void KeyDown(NSEvent theEvent)
     {
-        if (HandleShortcutKey(theEvent.KeyCode))
+        if (HandleShortcutKey(theEvent))
             return;
 
         base.KeyDown(theEvent);

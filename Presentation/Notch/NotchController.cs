@@ -120,12 +120,12 @@ internal sealed class NotchController : IDisposable
         UpdateRevealTarget();
     }
 
-    public void UpdateAudioFrame(AudioReactiveFrame frame)
+    public void UpdateAudioFrame(AudioReactiveFrame frame, float systemVolume)
     {
         if (_disposed)
             return;
 
-        _view.UpdateAudioFrame(frame);
+        _view.UpdateAudioFrame(frame, systemVolume);
     }
 
     public void Dispose()

@@ -17,7 +17,8 @@ internal sealed class PulseEffect : SoundEffectBase
             return;
 
         nfloat progress = context.Progress;
-        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        nfloat spread = GetSpreadScale(context.Intensity);
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress) * spread;
         bool collapsedStyle = progress < 0.35f;
         SoundEffectGradient gradient = context.Gradient;
         CGPath wallPath = CreateWallPath(context.ShapeRect, context.Expansion, context.CornerRadius);
@@ -68,7 +69,8 @@ internal sealed class PulseEffect : SoundEffectBase
             return;
 
         nfloat progress = context.Progress;
-        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        nfloat spread = GetSpreadScale(context.Intensity);
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress) * spread;
         CGRect bodyRect = context.BodyRect;
         CGRect stageRect = context.StageRect;
         nfloat centerX = bodyRect.X + bodyRect.Width / 2;
@@ -89,8 +91,8 @@ internal sealed class PulseEffect : SoundEffectBase
 
         if (collapsedBloom > 0.01f)
         {
-            nfloat bloomRadiusX = bodyRect.Width * (0.12f + 0.15f * (nfloat)vocal);
-            nfloat bloomRadiusY = stageRect.Height * (0.55f + 0.35f * (nfloat)vocal);
+            nfloat bloomRadiusX = bodyRect.Width * (0.12f + 0.15f * (nfloat)vocal) * spread;
+            nfloat bloomRadiusY = stageRect.Height * (0.55f + 0.35f * (nfloat)vocal) * spread;
             float bloomAlpha = MathF.Min(
                 0.95f,
                 (0.1f + 0.7f * vocal) * collapsedBloom);
@@ -112,9 +114,9 @@ internal sealed class PulseEffect : SoundEffectBase
 
         if (vocal > 0.03f)
         {
-            float spread = 1f - vocal;
-            nfloat barWidth = bodyRect.Width * (0.26f + 0.7f * spread);
-            nfloat barHeight = Lerp(2.6f, 5.4f, (nfloat)vocal) * Lerp(0.85f, 1f, progress);
+            float barSpread = 1f - vocal;
+            nfloat barWidth = bodyRect.Width * (0.26f + 0.7f * barSpread);
+            nfloat barHeight = Lerp(2.6f, 5.4f, (nfloat)vocal) * Lerp(0.85f, 1f, progress) * spread;
             CGRect barRect = new(
                 centerX - barWidth / 2,
                 originY + 2f * scale,

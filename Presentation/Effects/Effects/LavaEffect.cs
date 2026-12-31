@@ -81,7 +81,8 @@ internal sealed class LavaEffect : SoundEffectBase
             return;
 
         nfloat progress = context.Progress;
-        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress);
+        nfloat spread = GetSpreadScale(context.Intensity);
+        nfloat scale = Lerp(MinimumEffectScale, MaximumEffectScale, progress) * spread;
         CGRect bodyRect = context.BodyRect;
         CGRect stageRect = context.StageRect;
         nfloat stageHeight = stageRect.Height;
@@ -100,8 +101,8 @@ internal sealed class LavaEffect : SoundEffectBase
         DrawRadialGlow(
             cg,
             new CGPoint(bodyRect.X + bodyRect.Width / 2, context.ShapeRect.Y),
-            bodyRect.Width * 0.45f,
-            stageHeight * 0.42f,
+            bodyRect.Width * 0.45f * spread,
+            stageHeight * 0.42f * spread,
             gradient.Sample(0.5f),
             Math.Clamp(0.04f + 0.42f * drums, 0, 0.7f));
 

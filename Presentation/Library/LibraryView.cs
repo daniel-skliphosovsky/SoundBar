@@ -42,7 +42,9 @@ internal sealed class LibraryView : NSView
     private string? _currentTrackPath;
     private bool _detached;
 
-    public LibraryView(LibraryDisplaySettings displaySettings)
+    public LibraryView(
+        LibraryDisplaySettings displaySettings,
+        HotkeySettings hotkeys)
         : base(new CGRect(0, 0, PanelWidth, PanelHeight))
     {
         _displaySettings = displaySettings;
@@ -52,7 +54,7 @@ internal sealed class LibraryView : NSView
         _sidebarView.SelectionChanged += OnSidebarSelectionChanged;
         _sidebarView.ActionRequested += OnSidebarActionRequested;
 
-        _listView = new LibraryListView(CGRect.Empty);
+        _listView = new LibraryListView(CGRect.Empty, hotkeys);
         _listView.RowActivated += OnRowActivated;
         _listView.RowActionRequested += OnRowActionRequested;
 

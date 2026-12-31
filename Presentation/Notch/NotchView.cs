@@ -102,10 +102,10 @@ internal sealed class NotchView : NSView
         _contentView.ApplyState(state);
     }
 
-    public void UpdateAudioFrame(AudioReactiveFrame frame)
+    public void UpdateAudioFrame(AudioReactiveFrame frame, float systemVolume)
     {
         bool wasActive = _effectEngine.IsActive;
-        _effectEngine.Update(frame, _isPlaying, _hasTrack, _expansion);
+        _effectEngine.Update(frame, _isPlaying, _hasTrack, _expansion, systemVolume);
 
         if (_effectEngine.IsActive || wasActive)
             NeedsDisplay = true;

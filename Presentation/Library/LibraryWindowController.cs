@@ -23,10 +23,11 @@ internal sealed class LibraryWindowController : IDisposable
 
     public LibraryWindowController(
         LibraryService libraryService,
-        LibraryDisplaySettings displaySettings)
+        LibraryDisplaySettings displaySettings,
+        HotkeySettings hotkeys)
     {
         _libraryService = libraryService;
-        _view = new LibraryView(displaySettings);
+        _view = new LibraryView(displaySettings, hotkeys);
         _view.CloseRequested += Close;
         _view.AddFolderRequested += OnAddFolderRequested;
         _view.NewPlaylistRequested += OnNewPlaylistRequested;

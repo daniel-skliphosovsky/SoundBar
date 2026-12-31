@@ -1,9 +1,12 @@
 using SoundBar.Application.Library;
+using SoundBar.Application.Models;
 using SoundBar.Application.Playback;
 using SoundBar.Infrastructure.Audio;
 using SoundBar.Infrastructure.Library;
+using SoundBar.Infrastructure.Settings;
 using SoundBar.Presentation.App;
 using SoundBar.Presentation.Library;
+using SoundBar.Presentation.Shared;
 
 namespace SoundBar;
 
@@ -15,12 +18,18 @@ internal static class CompositionRoot
         LibraryService libraryService = new(
             new JsonLibraryStore(),
             new FolderScanner(metadataProvider));
+        AppConfig config = new JsonAppConfigStore().Load();
+        HotkeySettings hotkeys = new(
+            config.Hotkeys.InsertIntoQueue,
+            config.Hotkeys.RemoveFromQueue);
 
         return new AppCoordinator(
             new PlaybackController(
                 new AVAudioEnginePlayer(),
                 metadataProvider),
             libraryService,
-            LibraryDisplaySettings.Load());
+            LibraryDisplaySettings.Load(),
+            new CoreAudioSystemVolumeProvider(),
+            hotkeys);
     }
 }

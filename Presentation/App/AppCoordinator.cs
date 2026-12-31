@@ -1,3 +1,4 @@
+using SoundBar.Application.Abstractions;
 using SoundBar.Application.Library;
 using SoundBar.Application.Playback;
 using SoundBar.Domain.Playback;
@@ -17,6 +18,8 @@ internal sealed class AppCoordinator : IDisposable
 
     private readonly PlaybackController _playbackController;
     private readonly LibraryService _libraryService;
+    private readonly ISystemVolumeProvider _systemVolumeProvider;
+    private readonly HotkeySettings _hotkeys;
     private readonly MainPlayerView _mainView;
     private readonly LibraryWindowController _libraryWindowController;
     private readonly StatusBarController _statusBarController;
@@ -29,10 +32,14 @@ internal sealed class AppCoordinator : IDisposable
     public AppCoordinator(
         PlaybackController playbackController,
         LibraryService libraryService,
-        LibraryDisplaySettings displaySettings)
+        LibraryDisplaySettings displaySettings,
+        ISystemVolumeProvider systemVolumeProvider,
+        HotkeySettings hotkeys)
     {
         _playbackController = playbackController;
         _libraryService = libraryService;
+        _systemVolumeProvider = systemVolumeProvider;
+        _hotkeys = hotkeys;
         _playbackController.StateChanged += OnPlaybackStateChanged;
         _playbackController.TrackCompleted += OnTrackCompleted;
         _libraryService.StateChanged += OnLibraryStateChanged;
@@ -43,7 +50,7 @@ internal sealed class AppCoordinator : IDisposable
         _notchController?.PreviousTrackRequested += OnPreviousTrackRequested;
         _notchController?.NextTrackRequested += OnNextTrackRequested;
 
-        _mainView = new MainPlayerView(displaySettings);
+        _mainView = new MainPlayerView(displaySettings, hotkeys);
         _mainView.OpenFileRequested += OnOpenFileRequested;
         _mainView.LibraryRequested += OnLibraryRequested;
         _mainView.PlayTracksRequested += OnMainPlayTracksRequested;
@@ -53,7 +60,10 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.PlaybackOrderToggleRequested += OnPlaybackOrderToggleRequested;
         _mainView.QuitRequested += Quit;
 
-        _libraryWindowController = new LibraryWindowController(libraryService, displaySettings);
+        _libraryWindowController = new LibraryWindowController(
+            libraryService,
+            displaySettings,
+            hotkeys);
         _libraryWindowController.PlayRequested += OnLibraryPlayRequested;
         _libraryWindowController.ApplyLibraryState(_libraryService.State);
 
@@ -70,7 +80,9 @@ internal sealed class AppCoordinator : IDisposable
         _audioTimer = _notchController is not null
             ? CommonModeTimer.Create(
                 AudioRefreshInterval,
-                _ => _notchController.UpdateAudioFrame(_playbackController.AudioFrame))
+                _ => _notchController.UpdateAudioFrame(
+                    _playbackController.AudioFrame,
+                    _systemVolumeProvider.Volume))
             : null;
     }
 
