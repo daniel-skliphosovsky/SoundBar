@@ -2,5 +2,5 @@ namespace SoundBar.Application.Abstractions;
 
 public interface ISystemVolumeProvider
 {
-    float Volume { get; }
+    float Volume { get; set; }
 }

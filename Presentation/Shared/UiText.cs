@@ -82,6 +82,41 @@ internal static class UiText
     public const string NoTracks = "No tracks";
     public const string ScanningTitle = "Scanning your library";
     public const string ScanningSubtitle = "Looking for audio files in your folders";
+    public const string ExternalPlayback = "External playback";
+    public const string SystemAudio = "System audio";
+    public const string ExternalMore = "More playback options";
+    public const string SkipBackward = "Skip back 10 seconds";
+    public const string SkipForward = "Skip forward 10 seconds";
+    public const string Shuffle = "Shuffle";
+    public const string Repeat = "Repeat";
+    public const string StopExternalPlayback = "Stop external playback";
+    public const string Volume = "Volume";
+
+    public static string FormatExternalSource(string applicationName) =>
+        string.IsNullOrWhiteSpace(applicationName) ? SystemAudio : applicationName;
+
+    public static string FormatExternalTitle(ExternalMediaState state)
+    {
+        if (!string.IsNullOrWhiteSpace(state.Title))
+            return state.Title;
+
+        return string.IsNullOrWhiteSpace(state.ApplicationName)
+            ? SystemAudio
+            : $"Playing in {state.ApplicationName}";
+    }
+
+    public static string FormatExternalSubtitle(ExternalMediaState state)
+    {
+        if (!string.IsNullOrWhiteSpace(state.Artist))
+            return state.Artist;
+
+        return string.IsNullOrWhiteSpace(state.ApplicationName)
+            ? ExternalPlayback
+            : state.ApplicationName;
+    }
+
+    public static string FormatExternalSourceLine(ExternalMediaState state) =>
+        $"{FormatExternalSource(state.ApplicationName)} · {ExternalPlayback}";
 
     public static string FormatCollectionSubtitle(int trackCount, bool isScanning)
     {

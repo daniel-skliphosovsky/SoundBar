@@ -68,6 +68,17 @@ internal sealed class StatusBarController : NSObject
             _popover.Close();
     }
 
+    public void UpdateContentSize(CGSize size)
+    {
+        if (_disposed)
+            return;
+
+        if (_popover.ContentViewController is not null)
+            _popover.ContentViewController.PreferredContentSize = size;
+
+        _popover.ContentSize = size;
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (!_disposed)

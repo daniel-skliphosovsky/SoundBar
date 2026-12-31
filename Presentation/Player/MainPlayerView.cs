@@ -18,11 +18,13 @@ internal sealed class MainPlayerView : NSView
     private readonly PlaylistPickerView _pickerView;
     private readonly LibraryListView _listView;
     private readonly PlayerSettingsView _settingsView;
+    private readonly ExternalMediaBar _externalMediaBar;
     private readonly LibraryDisplaySettings _displaySettings;
     private readonly HotkeySettings _hotkeys;
 
     private LibraryState _libraryState = LibraryState.Empty;
     private PlaybackState _playbackState = PlaybackState.Empty;
+    private bool _externalActive;
     private LibraryCollection _selection = LibraryCollection.AllTracks;
     private LibraryListRow[] _activeRows = Array.Empty<LibraryListRow>();
     private LibraryTrack[] _queueTracks = Array.Empty<LibraryTrack>();
@@ -103,7 +105,23 @@ internal sealed class MainPlayerView : NSView
         };
         _settingsView.CloseRequested += OnSettingsCloseRequested;
 
+        _externalMediaBar = new ExternalMediaBar(CGRect.Empty)
+        {
+            Hidden = true
+        };
+        _externalMediaBar.TogglePlayPauseRequested += () => ExternalTogglePlayPauseRequested?.Invoke();
+        _externalMediaBar.PreviousRequested += () => ExternalPreviousRequested?.Invoke();
+        _externalMediaBar.NextRequested += () => ExternalNextRequested?.Invoke();
+        _externalMediaBar.SeekRequested += fraction => ExternalSeekRequested?.Invoke(fraction);
+        _externalMediaBar.VolumeChanged += volume => ExternalVolumeChanged?.Invoke(volume);
+        _externalMediaBar.SkipBackwardRequested += () => ExternalSkipBackwardRequested?.Invoke();
+        _externalMediaBar.SkipForwardRequested += () => ExternalSkipForwardRequested?.Invoke();
+        _externalMediaBar.ShuffleRequested += () => ExternalShuffleRequested?.Invoke();
+        _externalMediaBar.RepeatRequested += () => ExternalRepeatRequested?.Invoke();
+        _externalMediaBar.StopRequested += () => ExternalStopRequested?.Invoke();
+
         AddSubview(_glassEffect);
+        AddSubview(_externalMediaBar);
         AddSubview(_openButton);
         AddSubview(_libraryButton);
         AddSubview(_orderButton);
@@ -132,6 +150,28 @@ internal sealed class MainPlayerView : NSView
     public event Action<string>? QueueRemoveRequested;
 
     public event Action? PlaybackOrderToggleRequested;
+
+    public event Action? ExternalTogglePlayPauseRequested;
+
+    public event Action? ExternalPreviousRequested;
+
+    public event Action? ExternalNextRequested;
+
+    public event Action<double>? ExternalSeekRequested;
+
+    public event Action<float>? ExternalVolumeChanged;
+
+    public event Action? ExternalSkipBackwardRequested;
+
+    public event Action? ExternalSkipForwardRequested;
+
+    public event Action? ExternalShuffleRequested;
+
+    public event Action? ExternalRepeatRequested;
+
+    public event Action? ExternalStopRequested;
+
+    public event Action<CGSize>? ContentSizeChanged;
 
     public override bool AcceptsFirstResponder() => true;
 
@@ -162,6 +202,39 @@ internal sealed class MainPlayerView : NSView
         RebuildContent(resetScroll: false);
     }
 
+    public void ApplyExternalMediaState(ExternalMediaState state, float volume)
+    {
+        bool active = state.IsActive;
+        if (_externalActive != active)
+        {
+            _externalActive = active;
+            _externalMediaBar.Hidden = !active;
+            nfloat targetHeight = active
+                ? MainPanelLayout.ExpandedHeight
+                : MainPanelLayout.Height;
+            if (Math.Abs(Frame.Height - targetHeight) > 0.5f)
+            {
+                Frame = new CGRect(
+                    Frame.X,
+                    Frame.Y,
+                    MainPanelLayout.Width,
+                    targetHeight);
+                ContentSizeChanged?.Invoke(new CGSize(MainPanelLayout.Width, targetHeight));
+            }
+
+            NeedsLayout = true;
+        }
+
+        if (active)
+            _externalMediaBar.Apply(state, volume);
+    }
+
+    public void ApplyExternalVolume(float volume)
+    {
+        if (_externalActive)
+            _externalMediaBar.ApplyVolume(volume);
+    }
+
     public void FocusContent() => _listView.FocusSelection();
 
     public void CloseSettings()
@@ -187,31 +260,37 @@ internal sealed class MainPlayerView : NSView
 
         _glassEffect.Frame = Bounds;
 
+        nfloat headerCenterY = Bounds.Height - MainPanelLayout.HeaderTopOffset;
         _openButton.Frame = new CGRect(
             MainPanelLayout.OpenButtonX,
-            MainPanelLayout.OpenButtonY,
+            headerCenterY - MainPanelLayout.OpenButtonSize / 2f,
             MainPanelLayout.OpenButtonSize,
             MainPanelLayout.OpenButtonSize);
         _libraryButton.Frame = new CGRect(
             MainPanelLayout.LibraryButtonX,
-            MainPanelLayout.LibraryButtonY,
+            headerCenterY - MainPanelLayout.LibraryButtonSize / 2f,
             MainPanelLayout.LibraryButtonSize,
             MainPanelLayout.LibraryButtonSize);
         _orderButton.Frame = new CGRect(
             MainPanelLayout.OrderButtonX,
-            MainPanelLayout.OrderButtonY,
+            headerCenterY - MainPanelLayout.OrderButtonSize / 2f,
             MainPanelLayout.OrderButtonSize,
             MainPanelLayout.OrderButtonSize);
         _settingsButton.Frame = new CGRect(
             MainPanelLayout.SettingsButtonX,
-            MainPanelLayout.SettingsButtonY,
+            headerCenterY - MainPanelLayout.SettingsButtonSize / 2f,
             MainPanelLayout.SettingsButtonSize,
             MainPanelLayout.SettingsButtonSize);
         _quitButton.Frame = new CGRect(
             MainPanelLayout.QuitButtonX,
-            MainPanelLayout.QuitButtonY,
+            headerCenterY - MainPanelLayout.QuitButtonSize / 2f,
             MainPanelLayout.QuitButtonSize,
             MainPanelLayout.QuitButtonSize);
+        _externalMediaBar.Frame = new CGRect(
+            MainPanelLayout.ExternalBarX,
+            MainPanelLayout.ExternalBarY,
+            MainPanelLayout.ExternalBarWidth,
+            MainPanelLayout.ExternalBarHeight);
         _pickerView.Frame = new CGRect(
             MainPanelLayout.PickerX,
             MainPanelLayout.PickerY,

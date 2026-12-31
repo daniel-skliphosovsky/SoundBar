@@ -34,6 +34,51 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
             _cachedVolume = ReadVolume();
             return _cachedVolume;
         }
+        set
+        {
+            float clamped = Math.Clamp(value, 0f, 1f);
+            _cachedVolume = clamped;
+            _lastRefreshTimestamp = Stopwatch.GetTimestamp();
+
+            if (!TryGetDefaultOutputDevice(out uint deviceId))
+                return;
+
+            bool applied = TrySetFloat(
+                deviceId,
+                VirtualMainVolumeSelector,
+                PropertyScopeGlobal,
+                ElementMain,
+                clamped);
+
+            if (!applied)
+            {
+                applied = TrySetFloat(
+                    deviceId,
+                    VolumeScalarSelector,
+                    PropertyScopeOutput,
+                    ElementMain,
+                    clamped);
+            }
+
+            if (!applied)
+            {
+                for (uint element = 1; element <= MaximumChannelElement; element++)
+                {
+                    if (TrySetFloat(
+                        deviceId,
+                        VolumeScalarSelector,
+                        PropertyScopeOutput,
+                        element,
+                        clamped))
+                    {
+                        applied = true;
+                    }
+                }
+            }
+
+            if (applied && clamped > 0f)
+                TryUnmute(deviceId);
+        }
     }
 
     private static float ReadVolume()
@@ -148,10 +193,107 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
         return status == 0 && size == sizeof(uint);
     }
 
+    private static bool TrySetFloat(
+        uint deviceId,
+        uint selector,
+        uint scope,
+        uint element,
+        float value)
+    {
+        AudioObjectPropertyAddress address = new(selector, scope, element);
+        if (AudioObjectHasProperty(deviceId, ref address) == 0)
+            return false;
+
+        uint settableSize = sizeof(byte);
+        int settableStatus = AudioObjectIsPropertySettable(
+            deviceId,
+            ref address,
+            out byte settable,
+            ref settableSize);
+        if (settableStatus != 0 || settableSize != sizeof(byte) || settable == 0)
+            return false;
+
+        uint size = sizeof(float);
+        int status = AudioObjectSetPropertyData(
+            deviceId,
+            ref address,
+            0,
+            IntPtr.Zero,
+            size,
+            ref value);
+        return status == 0;
+    }
+
+    private static void TryUnmute(uint deviceId)
+    {
+        const uint unmuted = 0;
+        if (TrySetUInt32(deviceId, MuteSelector, PropertyScopeOutput, ElementMain, unmuted))
+            return;
+
+        for (uint element = 1; element <= MaximumChannelElement; element++)
+            TrySetUInt32(deviceId, MuteSelector, PropertyScopeOutput, element, unmuted);
+    }
+
+    private static bool TrySetUInt32(
+        uint deviceId,
+        uint selector,
+        uint scope,
+        uint element,
+        uint value)
+    {
+        AudioObjectPropertyAddress address = new(selector, scope, element);
+        if (AudioObjectHasProperty(deviceId, ref address) == 0)
+            return false;
+
+        uint settableSize = sizeof(byte);
+        int settableStatus = AudioObjectIsPropertySettable(
+            deviceId,
+            ref address,
+            out byte settable,
+            ref settableSize);
+        if (settableStatus != 0 || settableSize != sizeof(byte) || settable == 0)
+            return false;
+
+        uint size = sizeof(uint);
+        int status = AudioObjectSetPropertyData(
+            deviceId,
+            ref address,
+            0,
+            IntPtr.Zero,
+            size,
+            ref value);
+        return status == 0;
+    }
+
     [DllImport(CoreAudioFramework)]
     private static extern byte AudioObjectHasProperty(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress);
+
+    [DllImport(CoreAudioFramework)]
+    private static extern int AudioObjectIsPropertySettable(
+        uint inObjectID,
+        ref AudioObjectPropertyAddress inAddress,
+        out byte outIsSettable,
+        ref uint ioPropertyDataSize);
+
+    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectSetPropertyData")]
+    private static extern int AudioObjectSetPropertyData(
+        uint inObjectID,
+        ref AudioObjectPropertyAddress inAddress,
+        uint inQualifierDataSize,
+        IntPtr inQualifierData,
+        uint inDataSize,
+        ref float inData);
+
+    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectSetPropertyData")]
+    private static extern int AudioObjectSetPropertyData(
+        uint inObjectID,
+        ref AudioObjectPropertyAddress inAddress,
+        uint inQualifierDataSize,
+        IntPtr inQualifierData,
+        uint inDataSize,
+        ref uint inData);
 
     [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
     private static extern int AudioObjectGetPropertyDataFloat(

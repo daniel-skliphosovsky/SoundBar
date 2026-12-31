@@ -18,10 +18,10 @@ internal sealed class SeekBarView : NSView
     private double _progress;
     private bool _isEnabled;
 
-    public SeekBarView(CGRect frame)
+    public SeekBarView(CGRect frame, string? accessibilityLabel = null)
         : base(frame)
     {
-        ((NSView)this).AccessibilityLabel = UiText.Seek;
+        ((NSView)this).AccessibilityLabel = accessibilityLabel ?? UiText.Seek;
     }
 
     public event Action<double>? SeekRequested;

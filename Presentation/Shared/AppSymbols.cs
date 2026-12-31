@@ -26,4 +26,10 @@ internal static class AppSymbols
     public const string StarFill = "star.fill";
     public const string Shuffle = "shuffle";
     public const string PlaylistOrder = "list.bullet";
+    public const string More = "ellipsis";
+    public const string Repeat = "repeat";
+    public const string SkipForward = "goforward.10";
+    public const string SkipBackward = "gobackward.10";
+    public const string Volume = "speaker.wave.2.fill";
+    public const string ExternalMedia = "dot.radiowaves.left.and.right";
 }

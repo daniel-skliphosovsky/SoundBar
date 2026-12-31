@@ -10,9 +10,9 @@ Display options, Winter mode, and queue shortcuts are available from Settings in
 - [x] Sound-reactive effects
 - [x] Adaptive effect intensity based on system volume
 - [x] Local library with folder playlists, custom playlists, ratings, and playback queue
-- [ ] System audio integration
-  - [ ] Detect media playing outside SoundBar, such as browser video or third-party music services
-  - [ ] Control external playback: play/pause, seek, volume, and more
+- [x] System audio integration
+  - [x] Detect media playing outside SoundBar, such as browser video or third-party music services
+  - [x] Control external playback: play/pause, seek, volume, and more
 - [x] Winter mode
   - [x] Winter theme toggle
   - [x] Snow effect

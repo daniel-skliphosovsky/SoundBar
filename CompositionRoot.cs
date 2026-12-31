@@ -3,6 +3,7 @@ using SoundBar.Application.Models;
 using SoundBar.Application.Playback;
 using SoundBar.Infrastructure.Audio;
 using SoundBar.Infrastructure.Library;
+using SoundBar.Infrastructure.Media;
 using SoundBar.Infrastructure.Settings;
 using SoundBar.Presentation.App;
 using SoundBar.Presentation.Library;
@@ -40,6 +41,7 @@ internal static class CompositionRoot
                 metadataProvider),
             libraryService,
             LibraryDisplaySettings.Load(),
+            new SystemExternalMediaProvider(),
             new CoreAudioSystemVolumeProvider(),
             winterMode,
             hotkeys);
