@@ -10,6 +10,8 @@ public interface IExternalMediaProvider : IDisposable
 
     void Refresh();
 
+    void SetLocalPlaybackActive(bool active);
+
     void TogglePlayPause();
 
     void Next();

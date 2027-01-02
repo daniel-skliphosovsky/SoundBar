@@ -3,7 +3,6 @@ namespace SoundBar.Presentation.Theming;
 public static class AppColors
 {
     private static readonly NSColor NormalNotchBackground = NSColor.Black;
-    private static readonly NSColor WinterNotchBackground = Color(8, 19, 34);
     private static readonly NSColor NormalSurface = White(0.07f);
     private static readonly NSColor WinterSurface = Color(25, 50, 76);
     private static readonly NSColor NormalSurfaceHover = White(0.13f);
@@ -43,7 +42,7 @@ public static class AppColors
 
     public static bool WinterMode { get; set; }
 
-    public static NSColor NotchBackground => WinterMode ? WinterNotchBackground : NormalNotchBackground;
+    public static NSColor NotchBackground => NormalNotchBackground;
     public static NSColor Surface => WinterMode ? WinterSurface : NormalSurface;
     public static NSColor SurfaceHover => WinterMode ? WinterSurfaceHover : NormalSurfaceHover;
     public static NSColor SurfacePressed => WinterMode ? WinterSurfacePressed : NormalSurfacePressed;

@@ -1,9 +1,6 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Runtime.InteropServices;
 using AppKit;
-using Foundation;
-using ObjCRuntime;
 using SoundBar.Application.Abstractions;
 using SoundBar.Domain.Playback;
 
@@ -22,14 +19,13 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
     private const uint ProcessIsRunningOutputSelector = 0x7069726F;
     private const uint Utf8Encoding = 0x08000100;
     private static readonly long DetectionIntervalTicks = Stopwatch.Frequency / 2;
+    private static readonly long SystemLookupIntervalTicks = Stopwatch.Frequency / 2;
     private static readonly long PauseOutputGraceTicks = Stopwatch.Frequency * 3 / 2;
     private const double PositionReportIntervalSeconds = 0.2;
     private const double PositionChangeToleranceSeconds = 0.02;
     private const int InitialOutputConfirmationCount = 2;
-    private const string SpotifyNotification = "com.spotify.client.PlaybackStateChanged";
-    private const string MusicNotification = "com.apple.iTunes.playerInfo";
-    private const string SpotifyBundleId = "com.spotify.client";
     private const string MusicBundleId = "com.apple.Music";
+    private const string SafariBundleId = "com.apple.Safari";
 
     private static readonly HashSet<string> AllowedAppleBundles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -43,11 +39,15 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
     };
 
     private readonly MediaRemoteClient? _mediaRemote;
-    private readonly NotificationObserver _notificationObserver;
-    private readonly Dictionary<string, ObservedMetadata> _observedMetadata = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SystemNowPlayingReader _nowPlayingReader = new();
 
     private ExternalMediaState _state = ExternalMediaState.Empty;
     private long _lastDetectionTimestamp;
+    private long _lastSystemLookupTimestamp;
+    private bool _systemLookupInFlight;
+    private string _systemMediaIdentity = string.Empty;
+    private byte[]? _artwork;
+    private long _sessionGeneration;
     private long _awaitingOutputStopUntil;
     private long _outputLossGraceUntil;
     private long _positionTimestamp;
@@ -62,10 +62,10 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
     private int _activePid;
     private bool _isActive;
     private bool _isPlaying;
+    private bool _localPlaybackActive;
     private bool _pausedByUser;
     private bool _shuffleEnabled;
     private bool _repeatEnabled;
-    private bool _metadataDirty;
     private AudioProcess? _pendingProcess;
     private int _pendingConfirmationCount;
     private bool _disposed;
@@ -73,20 +73,6 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
     public SystemExternalMediaProvider()
     {
         _mediaRemote = MediaRemoteClient.TryCreate();
-        _notificationObserver = new NotificationObserver(OnDistributedNotification);
-        NSDistributedNotificationCenter center = NSDistributedNotificationCenter.DefaultCenter;
-        center.AddObserver(
-            _notificationObserver,
-            new Selector(NotificationObserver.HandleSelector),
-            SpotifyNotification,
-            null,
-            NSNotificationSuspensionBehavior.DeliverImmediately);
-        center.AddObserver(
-            _notificationObserver,
-            new Selector(NotificationObserver.HandleSelector),
-            MusicNotification,
-            null,
-            NSNotificationSuspensionBehavior.DeliverImmediately);
     }
 
     public event EventHandler? StateChanged;
@@ -105,7 +91,8 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             || now - _lastDetectionTimestamp >= DetectionIntervalTicks)
         {
             _lastDetectionTimestamp = now;
-            changed = DetectOutputProcess() || changed;
+            if (!_localPlaybackActive)
+                changed = DetectOutputProcess() || changed;
         }
 
         if (_isActive && !IsProcessRunning(_activePid))
@@ -114,12 +101,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             changed = true;
         }
 
-        if (_metadataDirty)
-        {
-            _metadataDirty = false;
-            if (_isActive && ApplyObservedMetadata())
-                changed = true;
-        }
+        MaybeRefreshSystemMetadata();
 
         if (_isActive)
         {
@@ -132,6 +114,35 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             PublishState();
         else if (_state.IsActive && !_isActive)
             PublishState();
+    }
+
+    public void SetLocalPlaybackActive(bool active)
+    {
+        if (_disposed || _localPlaybackActive == active)
+            return;
+
+        _localPlaybackActive = active;
+        if (active)
+        {
+            _pendingProcess = null;
+            _pendingConfirmationCount = 0;
+            if (_isActive)
+            {
+                _mediaRemote?.SendCommand(MediaRemoteClient.StopCommand);
+                ClearActiveSession();
+                PublishState();
+            }
+            else
+            {
+                _pausedByUser = false;
+                _awaitingOutputStopUntil = 0;
+                _outputLossGraceUntil = 0;
+            }
+        }
+        else
+        {
+            _lastDetectionTimestamp = 0;
+        }
     }
 
     public void TogglePlayPause()
@@ -249,15 +260,14 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             return;
 
         _disposed = true;
-        NSDistributedNotificationCenter center = NSDistributedNotificationCenter.DefaultCenter;
-        center.RemoveObserver(_notificationObserver, SpotifyNotification, null);
-        center.RemoveObserver(_notificationObserver, MusicNotification, null);
-        _notificationObserver.Dispose();
         _state = ExternalMediaState.Empty;
     }
 
     private bool DetectOutputProcess()
     {
+        if (_localPlaybackActive)
+            return false;
+
         List<AudioProcess> outputs = ReadOutputProcesses();
         AudioProcess? candidate = null;
         if (outputs.Count > 0)
@@ -309,7 +319,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
 
             _positionTimestamp = now;
             _isPlaying = true;
-            _metadataDirty = true;
+            _lastSystemLookupTimestamp = 0;
             return true;
         }
 
@@ -330,6 +340,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
 
     private void StartSession(AudioProcess process)
     {
+        _sessionGeneration++;
         _isActive = true;
         _isPlaying = true;
         _activePid = process.Pid;
@@ -341,6 +352,9 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         _durationSeconds = 0;
         _positionSeconds = 0;
         _positionTimestamp = Stopwatch.GetTimestamp();
+        _artwork = null;
+        _systemMediaIdentity = string.Empty;
+        _lastSystemLookupTimestamp = 0;
         _shuffleEnabled = false;
         _repeatEnabled = false;
         _pausedByUser = false;
@@ -348,12 +362,11 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         _outputLossGraceUntil = 0;
         _pendingProcess = null;
         _pendingConfirmationCount = 0;
-        _metadataDirty = true;
-        ApplyObservedMetadata();
     }
 
     private void ClearActiveSession()
     {
+        _sessionGeneration++;
         _isActive = false;
         _isPlaying = false;
         _activePid = 0;
@@ -364,6 +377,9 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         _artist = string.Empty;
         _durationSeconds = 0;
         _positionSeconds = 0;
+        _artwork = null;
+        _systemMediaIdentity = string.Empty;
+        _lastSystemLookupTimestamp = 0;
         _pausedByUser = false;
         _awaitingOutputStopUntil = 0;
         _outputLossGraceUntil = 0;
@@ -392,36 +408,153 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         return Math.Max(0, position);
     }
 
-    private bool ApplyObservedMetadata()
+    private void MaybeRefreshSystemMetadata()
     {
-        if (!_observedMetadata.TryGetValue(_activeBundleIdentifier, out ObservedMetadata? metadata))
+        if (!_isActive
+            || _systemLookupInFlight
+            || _localPlaybackActive
+            || !_nowPlayingReader.IsAvailable)
+        {
+            return;
+        }
+
+        long now = Stopwatch.GetTimestamp();
+        if (_lastSystemLookupTimestamp != 0
+            && now - _lastSystemLookupTimestamp < SystemLookupIntervalTicks)
+        {
+            return;
+        }
+
+        _lastSystemLookupTimestamp = now;
+        _systemLookupInFlight = true;
+        long generation = _sessionGeneration;
+        _ = LookupSystemMetadataAsync(generation);
+    }
+
+    private async Task LookupSystemMetadataAsync(long generation)
+    {
+        SystemNowPlayingInfo? info = await _nowPlayingReader
+            .ReadAsync()
+            .ConfigureAwait(false);
+        NSApplication.SharedApplication.BeginInvokeOnMainThread(
+            () => OnSystemMetadataLookupCompleted(generation, info));
+    }
+
+    private void OnSystemMetadataLookupCompleted(
+        long generation,
+        SystemNowPlayingInfo? info)
+    {
+        _systemLookupInFlight = false;
+        if (_disposed)
+            return;
+
+        if (generation != _sessionGeneration)
+        {
+            _lastSystemLookupTimestamp = 0;
+            return;
+        }
+
+        _lastSystemLookupTimestamp = Stopwatch.GetTimestamp();
+        if (info is null || !_isActive || _localPlaybackActive)
+            return;
+
+        if (ApplySystemMetadata(info, Stopwatch.GetTimestamp()))
+            PublishState();
+    }
+
+    private bool MatchesActiveSession(SystemNowPlayingInfo info)
+    {
+        if (info.ProcessIdentifier > 0 && info.ProcessIdentifier == _activePid)
+            return true;
+
+        string reportedBundle = !string.IsNullOrWhiteSpace(info.ParentBundleIdentifier)
+            ? info.ParentBundleIdentifier
+            : info.BundleIdentifier ?? string.Empty;
+        string canonical = ResolveCanonicalBundleId(reportedBundle);
+        if (string.IsNullOrWhiteSpace(canonical))
+            return true;
+
+        return string.Equals(
+            canonical,
+            _activeBundleIdentifier,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool ApplySystemMetadata(SystemNowPlayingInfo info, long now)
+    {
+        if (!MatchesActiveSession(info))
             return false;
 
         bool changed = false;
-        if (!string.IsNullOrWhiteSpace(metadata.Title) && _title != metadata.Title)
+        bool newMedia = !string.Equals(
+            info.Identity,
+            _systemMediaIdentity,
+            StringComparison.Ordinal);
+        if (newMedia)
         {
-            _title = metadata.Title;
+            _systemMediaIdentity = info.Identity;
+            _title = info.Title;
+            _artist = info.Artist ?? string.Empty;
+            _durationSeconds = info.DurationSeconds;
+            _artwork = info.Artwork;
+            _positionSeconds = info.ElapsedTimeSeconds;
+            _positionTimestamp = now;
             changed = true;
         }
-
-        if (!string.IsNullOrWhiteSpace(metadata.Artist) && _artist != metadata.Artist)
+        else
         {
-            _artist = metadata.Artist;
-            changed = true;
+            if (_title != info.Title)
+            {
+                _title = info.Title;
+                changed = true;
+            }
+
+            string artist = info.Artist ?? string.Empty;
+            if (_artist != artist)
+            {
+                _artist = artist;
+                changed = true;
+            }
+
+            if (info.DurationSeconds > 0
+                && Math.Abs(_durationSeconds - info.DurationSeconds) > 0.01)
+            {
+                _durationSeconds = info.DurationSeconds;
+                changed = true;
+            }
+
+            if (info.Artwork is not null && !ReferenceEquals(_artwork, info.Artwork))
+            {
+                _artwork = info.Artwork;
+                changed = true;
+            }
+
+            double position = GetCurrentPositionSeconds(now);
+            if (Math.Abs(position - info.ElapsedTimeSeconds) > PositionChangeToleranceSeconds)
+            {
+                _positionSeconds = info.ElapsedTimeSeconds;
+                _positionTimestamp = now;
+                changed = true;
+            }
         }
 
-        if (metadata.DurationSeconds > 0
-            && Math.Abs(_durationSeconds - metadata.DurationSeconds) > 0.01)
+        if (_isPlaying != info.Playing)
         {
-            _durationSeconds = metadata.DurationSeconds;
-            changed = true;
-        }
+            _isPlaying = info.Playing;
+            _positionSeconds = info.ElapsedTimeSeconds;
+            _positionTimestamp = now;
+            if (info.Playing)
+            {
+                _pausedByUser = false;
+                _awaitingOutputStopUntil = 0;
+                _outputLossGraceUntil = 0;
+            }
+            else
+            {
+                _pausedByUser = true;
+                _awaitingOutputStopUntil = now + PauseOutputGraceTicks;
+            }
 
-        if (metadata.PositionSeconds >= 0
-            && Math.Abs(_positionSeconds - metadata.PositionSeconds) > PositionChangeToleranceSeconds)
-        {
-            _positionSeconds = metadata.PositionSeconds;
-            _positionTimestamp = Stopwatch.GetTimestamp();
             changed = true;
         }
 
@@ -444,6 +577,9 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
                 _mediaRemote is not null,
                 _shuffleEnabled,
                 _repeatEnabled)
+            {
+                Artwork = _artwork
+            }
             : ExternalMediaState.Empty;
 
         if (next == _state)
@@ -591,7 +727,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             return "org.mozilla.firefox";
 
         if (bundleIdentifier.StartsWith("com.spotify.client", StringComparison.OrdinalIgnoreCase))
-            return SpotifyBundleId;
+            return "com.spotify.client";
 
         return bundleIdentifier;
     }
@@ -674,122 +810,6 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         {
             return false;
         }
-    }
-
-    private void OnDistributedNotification(NSNotification notification)
-    {
-        if (_disposed)
-            return;
-
-        if (NSThread.Current.IsMainThread)
-            ProcessDistributedNotification(notification);
-        else
-            NSApplication.SharedApplication.BeginInvokeOnMainThread(
-                () => ProcessDistributedNotification(notification));
-    }
-
-    private void ProcessDistributedNotification(NSNotification notification)
-    {
-        if (_disposed)
-            return;
-
-        string? bundleId = notification.Name switch
-        {
-            SpotifyNotification => SpotifyBundleId,
-            MusicNotification => MusicBundleId,
-            _ => null
-        };
-        if (bundleId is null)
-            return;
-
-        NSDictionary? userInfo = notification.UserInfo;
-        if (userInfo is null)
-            return;
-
-        string title = GetStringValue(userInfo, "Track Name", "Name") ?? string.Empty;
-        string artist = GetStringValue(userInfo, "Artist Name", "Artist") ?? string.Empty;
-        double? rawDuration = GetNumberValue(userInfo, "Duration", "Total Time");
-        double? rawPosition = GetNumberValue(userInfo, "Playback Position");
-        bool durationInMilliseconds = rawDuration is > 10000;
-        double durationSeconds = rawDuration is double duration
-            ? duration / (durationInMilliseconds ? 1000 : 1)
-            : 0;
-        double positionSeconds = rawPosition is double position
-            ? position / (durationInMilliseconds || (!rawDuration.HasValue && position > 10000) ? 1000 : 1)
-            : -1;
-        string? playerState = GetStringValue(userInfo, "Player State");
-
-        _observedMetadata[bundleId] = new ObservedMetadata(
-            title,
-            artist,
-            durationSeconds,
-            positionSeconds);
-        _metadataDirty = false;
-
-        if (_isActive
-            && string.Equals(_activeBundleIdentifier, bundleId, StringComparison.OrdinalIgnoreCase))
-        {
-            bool changed = ApplyObservedMetadata();
-            if (!string.IsNullOrWhiteSpace(playerState))
-            {
-                bool notificationPlaying = playerState.Equals(
-                    "Playing",
-                    StringComparison.OrdinalIgnoreCase);
-                if (_isPlaying != notificationPlaying)
-                {
-                    _isPlaying = notificationPlaying;
-                    _positionTimestamp = Stopwatch.GetTimestamp();
-                    if (notificationPlaying)
-                    {
-                        _pausedByUser = false;
-                        _awaitingOutputStopUntil = 0;
-                        _outputLossGraceUntil = 0;
-                    }
-
-                    changed = true;
-                }
-            }
-
-            if (changed)
-                PublishState();
-        }
-    }
-
-    private static string? GetStringValue(NSDictionary dictionary, params string[] keys)
-    {
-        foreach (string key in keys)
-        {
-            NSObject? value = dictionary.ObjectForKey(new NSString(key));
-            if (value is NSString text)
-                return text.ToString();
-
-            if (value is not null)
-                return value.ToString();
-        }
-
-        return null;
-    }
-
-    private static double? GetNumberValue(NSDictionary dictionary, params string[] keys)
-    {
-        foreach (string key in keys)
-        {
-            NSObject? value = dictionary.ObjectForKey(new NSString(key));
-            if (value is NSNumber number)
-                return number.DoubleValue;
-
-            if (value is NSString text
-                && double.TryParse(
-                    text.ToString(),
-                    NumberStyles.Float,
-                    CultureInfo.InvariantCulture,
-                    out double parsed))
-            {
-                return parsed;
-            }
-        }
-
-        return null;
     }
 
     private static bool TryGetUInt32(uint objectId, uint selector, out uint value)
@@ -908,28 +928,4 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         string BundleIdentifier,
         string ApplicationName,
         string IdentityKey);
-
-    private sealed record ObservedMetadata(
-        string Title,
-        string Artist,
-        double DurationSeconds,
-        double PositionSeconds);
-
-    private sealed class NotificationObserver : NSObject
-    {
-        public const string HandleSelector = "handleSoundBarNotification:";
-
-        private readonly Action<NSNotification> _handler;
-
-        public NotificationObserver(Action<NSNotification> handler)
-        {
-            _handler = handler;
-        }
-
-        [Export(HandleSelector)]
-        public void HandleNotification(NSNotification notification)
-        {
-            _handler(notification);
-        }
-    }
 }

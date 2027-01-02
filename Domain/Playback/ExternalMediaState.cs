@@ -28,6 +28,8 @@ public sealed record ExternalMediaState(
         false,
         false);
 
+    public byte[]? Artwork { get; init; }
+
     public bool CanSeek => Duration > TimeSpan.Zero;
 
     public double Progress

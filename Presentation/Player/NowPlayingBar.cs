@@ -5,8 +5,8 @@ using SoundBar.Presentation.Theming;
 
 namespace SoundBar.Presentation.Player;
 
-[Register(nameof(ExternalMediaBar))]
-internal sealed class ExternalMediaBar : NSView
+[Register(nameof(NowPlayingBar))]
+internal sealed class NowPlayingBar : NSView
 {
     private static readonly nfloat PanelRadius = 12;
     private static readonly nfloat SidePadding = 12;
@@ -37,9 +37,10 @@ internal sealed class ExternalMediaBar : NSView
     private readonly NSTextField _elapsedLabel;
     private readonly NSTextField _durationLabel;
 
-    private ExternalMediaState _state = ExternalMediaState.Empty;
+    private ExternalMediaState _externalState = ExternalMediaState.Empty;
+    private bool _isExternal;
 
-    public ExternalMediaBar(CGRect frame)
+    public NowPlayingBar(CGRect frame)
         : base(frame)
     {
         _sourceLabel = LabelFactory.Create(
@@ -48,12 +49,12 @@ internal sealed class ExternalMediaBar : NSView
             AppColors.TextSecondary,
             NSTextAlignment.Left);
         _titleLabel = LabelFactory.Create(
-            UiText.ExternalPlayback,
+            UiText.EmptyTitle,
             AppFonts.ListTitle,
             AppColors.TextPrimary,
             NSTextAlignment.Left);
         _subtitleLabel = LabelFactory.Create(
-            string.Empty,
+            UiText.EmptySubtitle,
             AppFonts.ListSubtitle,
             AppColors.TextSecondary,
             NSTextAlignment.Left);
@@ -140,9 +141,43 @@ internal sealed class ExternalMediaBar : NSView
 
     public event Action? StopRequested;
 
-    public void Apply(ExternalMediaState state, float volume)
+    public void ApplyLocal(PlaybackState state, float volume)
     {
-        _state = state;
+        _isExternal = false;
+        SetMoreButtonVisible(false);
+
+        PlayerDisplayState display = PlayerDisplayStateFactory.CreateMain(state);
+        LabelFactory.SetText(_sourceLabel, UiText.FormatLocalSourceLine());
+        LabelFactory.SetText(_titleLabel, display.Title);
+        LabelFactory.SetText(_subtitleLabel, display.Subtitle);
+        LabelFactory.SetText(
+            _elapsedLabel,
+            display.HasTrack ? display.ElapsedText : string.Empty);
+        LabelFactory.SetText(
+            _durationLabel,
+            display.HasTrack ? display.DurationText : string.Empty);
+
+        bool hasDuration = display.HasTrack && state.Track?.Duration > TimeSpan.Zero;
+        _seekBar.IsEnabled = hasDuration;
+        _seekBar.Progress = display.Progress;
+        _volumeBar.IsEnabled = true;
+        _volumeBar.Progress = volume;
+
+        _playButton.Enabled = display.IsActive;
+        _playButton.SetSymbol(
+            display.IsPlaying ? AppSymbols.Pause : AppSymbols.Play,
+            display.IsPlaying ? UiText.Pause : UiText.Play);
+        _previousButton.Enabled = state.HasPreviousTrack;
+        _nextButton.Enabled = state.HasNextTrack;
+
+        NeedsDisplay = true;
+    }
+
+    public void ApplyExternal(ExternalMediaState state, float volume)
+    {
+        _isExternal = true;
+        _externalState = state;
+        SetMoreButtonVisible(true);
 
         LabelFactory.SetText(_sourceLabel, UiText.FormatExternalSourceLine(state));
         LabelFactory.SetText(_titleLabel, UiText.FormatExternalTitle(state));
@@ -176,17 +211,29 @@ internal sealed class ExternalMediaBar : NSView
         _volumeBar.Progress = volume;
     }
 
+    private void SetMoreButtonVisible(bool visible)
+    {
+        if (_moreButton.Hidden == !visible)
+            return;
+
+        _moreButton.Hidden = !visible;
+        NeedsLayout = true;
+    }
+
     public override void Layout()
     {
         base.Layout();
 
         CGRect bounds = Bounds;
         nfloat contentWidth = bounds.Width - SidePadding * 2;
+        nfloat sourceWidth = _moreButton.Hidden
+            ? contentWidth
+            : contentWidth - MoreButtonSize - 4;
 
         _sourceLabel.Frame = new CGRect(
             SidePadding,
             SourceTop,
-            contentWidth - MoreButtonSize - 4,
+            sourceWidth,
             SourceHeight);
         _moreButton.Frame = new CGRect(
             bounds.Width - SidePadding - MoreButtonSize,
@@ -260,31 +307,34 @@ internal sealed class ExternalMediaBar : NSView
 
     private void OnMorePressed()
     {
+        if (!_isExternal)
+            return;
+
         NSMenu menu = new()
         {
             AutoEnablesItems = false
         };
 
-        AddMenuItem(menu, UiText.PreviousTrack, _state.CanGoPrevious, () => PreviousRequested?.Invoke());
-        AddMenuItem(menu, UiText.NextTrack, _state.CanGoNext, () => NextRequested?.Invoke());
+        AddMenuItem(menu, UiText.PreviousTrack, _externalState.CanGoPrevious, () => PreviousRequested?.Invoke());
+        AddMenuItem(menu, UiText.NextTrack, _externalState.CanGoNext, () => NextRequested?.Invoke());
         menu.AddItem(NSMenuItem.SeparatorItem);
-        AddMenuItem(menu, UiText.SkipBackward, _state.IsActive, () => SkipBackwardRequested?.Invoke());
-        AddMenuItem(menu, UiText.SkipForward, _state.IsActive, () => SkipForwardRequested?.Invoke());
+        AddMenuItem(menu, UiText.SkipBackward, _externalState.IsActive, () => SkipBackwardRequested?.Invoke());
+        AddMenuItem(menu, UiText.SkipForward, _externalState.IsActive, () => SkipForwardRequested?.Invoke());
         menu.AddItem(NSMenuItem.SeparatorItem);
         AddMenuItem(
             menu,
             UiText.Shuffle,
-            _state.IsActive,
+            _externalState.IsActive,
             () => ShuffleRequested?.Invoke(),
-            _state.ShuffleEnabled);
+            _externalState.ShuffleEnabled);
         AddMenuItem(
             menu,
             UiText.Repeat,
-            _state.IsActive,
+            _externalState.IsActive,
             () => RepeatRequested?.Invoke(),
-            _state.RepeatEnabled);
+            _externalState.RepeatEnabled);
         menu.AddItem(NSMenuItem.SeparatorItem);
-        AddMenuItem(menu, UiText.StopExternalPlayback, _state.IsActive, () => StopRequested?.Invoke());
+        AddMenuItem(menu, UiText.StopExternalPlayback, _externalState.IsActive, () => StopRequested?.Invoke());
 
         menu.PopUpMenu(null, new CGPoint(0, _moreButton.Bounds.Height), _moreButton);
     }

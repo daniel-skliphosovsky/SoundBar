@@ -18,13 +18,17 @@ internal sealed class MainPlayerView : NSView
     private readonly PlaylistPickerView _pickerView;
     private readonly LibraryListView _listView;
     private readonly PlayerSettingsView _settingsView;
-    private readonly ExternalMediaBar _externalMediaBar;
+    private readonly NowPlayingBar _nowPlayingBar;
+    private readonly PopoverSnowView _snowOverlay;
     private readonly LibraryDisplaySettings _displaySettings;
     private readonly HotkeySettings _hotkeys;
+    private NSObject? _settingsDismissMonitor;
 
     private LibraryState _libraryState = LibraryState.Empty;
     private PlaybackState _playbackState = PlaybackState.Empty;
+    private ExternalMediaState _externalMediaState = ExternalMediaState.Empty;
     private bool _externalActive;
+    private float _volume = 1f;
     private LibraryCollection _selection = LibraryCollection.AllTracks;
     private LibraryListRow[] _activeRows = Array.Empty<LibraryListRow>();
     private LibraryTrack[] _queueTracks = Array.Empty<LibraryTrack>();
@@ -105,23 +109,23 @@ internal sealed class MainPlayerView : NSView
         };
         _settingsView.CloseRequested += OnSettingsCloseRequested;
 
-        _externalMediaBar = new ExternalMediaBar(CGRect.Empty)
-        {
-            Hidden = true
-        };
-        _externalMediaBar.TogglePlayPauseRequested += () => ExternalTogglePlayPauseRequested?.Invoke();
-        _externalMediaBar.PreviousRequested += () => ExternalPreviousRequested?.Invoke();
-        _externalMediaBar.NextRequested += () => ExternalNextRequested?.Invoke();
-        _externalMediaBar.SeekRequested += fraction => ExternalSeekRequested?.Invoke(fraction);
-        _externalMediaBar.VolumeChanged += volume => ExternalVolumeChanged?.Invoke(volume);
-        _externalMediaBar.SkipBackwardRequested += () => ExternalSkipBackwardRequested?.Invoke();
-        _externalMediaBar.SkipForwardRequested += () => ExternalSkipForwardRequested?.Invoke();
-        _externalMediaBar.ShuffleRequested += () => ExternalShuffleRequested?.Invoke();
-        _externalMediaBar.RepeatRequested += () => ExternalRepeatRequested?.Invoke();
-        _externalMediaBar.StopRequested += () => ExternalStopRequested?.Invoke();
+        _nowPlayingBar = new NowPlayingBar(CGRect.Empty);
+        _nowPlayingBar.TogglePlayPauseRequested += () => NowPlayingTogglePlayPauseRequested?.Invoke();
+        _nowPlayingBar.PreviousRequested += () => NowPlayingPreviousRequested?.Invoke();
+        _nowPlayingBar.NextRequested += () => NowPlayingNextRequested?.Invoke();
+        _nowPlayingBar.SeekRequested += fraction => NowPlayingSeekRequested?.Invoke(fraction);
+        _nowPlayingBar.VolumeChanged += volume => VolumeChanged?.Invoke(volume);
+        _nowPlayingBar.SkipBackwardRequested += () => ExternalSkipBackwardRequested?.Invoke();
+        _nowPlayingBar.SkipForwardRequested += () => ExternalSkipForwardRequested?.Invoke();
+        _nowPlayingBar.ShuffleRequested += () => ExternalShuffleRequested?.Invoke();
+        _nowPlayingBar.RepeatRequested += () => ExternalRepeatRequested?.Invoke();
+        _nowPlayingBar.StopRequested += () => ExternalStopRequested?.Invoke();
+
+        _snowOverlay = new PopoverSnowView(CGRect.Empty);
+        _snowOverlay.SetEnabled(winterMode.IsEnabled);
 
         AddSubview(_glassEffect);
-        AddSubview(_externalMediaBar);
+        AddSubview(_nowPlayingBar);
         AddSubview(_openButton);
         AddSubview(_libraryButton);
         AddSubview(_orderButton);
@@ -130,7 +134,10 @@ internal sealed class MainPlayerView : NSView
         AddSubview(_pickerView);
         AddSubview(_listView);
         AddSubview(_settingsView);
+        AddSubview(_snowOverlay);
 
+        InstallSettingsDismissMonitor();
+        ApplyNowPlayingState();
         UpdateOrderButton(_playbackState);
         RebuildContent(resetScroll: true);
     }
@@ -151,15 +158,15 @@ internal sealed class MainPlayerView : NSView
 
     public event Action? PlaybackOrderToggleRequested;
 
-    public event Action? ExternalTogglePlayPauseRequested;
+    public event Action? NowPlayingTogglePlayPauseRequested;
 
-    public event Action? ExternalPreviousRequested;
+    public event Action? NowPlayingPreviousRequested;
 
-    public event Action? ExternalNextRequested;
+    public event Action? NowPlayingNextRequested;
 
-    public event Action<double>? ExternalSeekRequested;
+    public event Action<double>? NowPlayingSeekRequested;
 
-    public event Action<float>? ExternalVolumeChanged;
+    public event Action<float>? VolumeChanged;
 
     public event Action? ExternalSkipBackwardRequested;
 
@@ -170,8 +177,6 @@ internal sealed class MainPlayerView : NSView
     public event Action? ExternalRepeatRequested;
 
     public event Action? ExternalStopRequested;
-
-    public event Action<CGSize>? ContentSizeChanged;
 
     public override bool AcceptsFirstResponder() => true;
 
@@ -189,6 +194,8 @@ internal sealed class MainPlayerView : NSView
     {
         _playbackState = state;
         UpdateOrderButton(state);
+        if (!_externalActive)
+            _nowPlayingBar.ApplyLocal(state, _volume);
 
         string? trackPath = state.Track?.FilePath;
         string queueSignature = BuildQueueSignature(state);
@@ -204,35 +211,22 @@ internal sealed class MainPlayerView : NSView
 
     public void ApplyExternalMediaState(ExternalMediaState state, float volume)
     {
-        bool active = state.IsActive;
-        if (_externalActive != active)
-        {
-            _externalActive = active;
-            _externalMediaBar.Hidden = !active;
-            nfloat targetHeight = active
-                ? MainPanelLayout.ExpandedHeight
-                : MainPanelLayout.Height;
-            if (Math.Abs(Frame.Height - targetHeight) > 0.5f)
-            {
-                Frame = new CGRect(
-                    Frame.X,
-                    Frame.Y,
-                    MainPanelLayout.Width,
-                    targetHeight);
-                ContentSizeChanged?.Invoke(new CGSize(MainPanelLayout.Width, targetHeight));
-            }
-
-            NeedsLayout = true;
-        }
-
-        if (active)
-            _externalMediaBar.Apply(state, volume);
+        _volume = volume;
+        _externalMediaState = state;
+        _externalActive = state.IsActive;
+        ApplyNowPlayingState();
     }
 
-    public void ApplyExternalVolume(float volume)
+    public void ApplyVolume(float volume)
     {
-        if (_externalActive)
-            _externalMediaBar.ApplyVolume(volume);
+        _volume = volume;
+        _nowPlayingBar.ApplyVolume(volume);
+    }
+
+    public void ApplyWinterMode(bool enabled)
+    {
+        _snowOverlay.SetEnabled(enabled);
+        ApplyTheme();
     }
 
     public void FocusContent() => _listView.FocusSelection();
@@ -286,7 +280,7 @@ internal sealed class MainPlayerView : NSView
             headerCenterY - MainPanelLayout.QuitButtonSize / 2f,
             MainPanelLayout.QuitButtonSize,
             MainPanelLayout.QuitButtonSize);
-        _externalMediaBar.Frame = new CGRect(
+        _nowPlayingBar.Frame = new CGRect(
             MainPanelLayout.ExternalBarX,
             MainPanelLayout.ExternalBarY,
             MainPanelLayout.ExternalBarWidth,
@@ -306,9 +300,29 @@ internal sealed class MainPlayerView : NSView
             MainPanelLayout.ListY,
             MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
             MainPanelLayout.PickerY + MainPanelLayout.PickerHeight - MainPanelLayout.ListY);
+        _snowOverlay.Frame = Bounds;
     }
 
     public void ApplyTheme() => RefreshTheme(this);
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && _settingsDismissMonitor is not null)
+        {
+            NSEvent.RemoveMonitor(_settingsDismissMonitor);
+            _settingsDismissMonitor = null;
+        }
+
+        base.Dispose(disposing);
+    }
+
+    private void ApplyNowPlayingState()
+    {
+        if (_externalActive)
+            _nowPlayingBar.ApplyExternal(_externalMediaState, _volume);
+        else
+            _nowPlayingBar.ApplyLocal(_playbackState, _volume);
+    }
 
     private void OnSettingsPressed()
     {
@@ -352,33 +366,12 @@ internal sealed class MainPlayerView : NSView
             AutoEnablesItems = false
         };
 
-        NSMenuItem playItem = new(
-            UiText.Play,
-            (_, _) => PlaySelectedCollection())
-        {
-            Enabled = _queueTracks.Length > 0
-        };
-        NSImage? playImage = NSImage.GetSystemSymbol(AppSymbols.Play, null);
-        if (playImage is not null)
-        {
-            playImage.Template = true;
-            playItem.Image = playImage;
-        }
-        menu.AddItem(playItem);
-        menu.AddItem(NSMenuItem.SeparatorItem);
-
         foreach (LibraryPlaylistEntry entry in LibraryPlaylistCatalog.Enumerate(_libraryState))
         {
             LibraryCollection collection = entry.Collection;
             NSMenuItem item = new(
                 entry.Name,
-                (_, _) =>
-                {
-                    if (collection == _selection)
-                        PlaySelectedCollection();
-                    else
-                        SelectCollection(collection);
-                })
+                (_, _) => SelectCollection(collection))
             {
                 State = collection == _selection ? NSCellStateValue.On : NSCellStateValue.Off
             };
@@ -400,13 +393,24 @@ internal sealed class MainPlayerView : NSView
         FocusContent();
     }
 
-    private void PlaySelectedCollection()
+    private void InstallSettingsDismissMonitor()
     {
-        if (_queueTracks.Length == 0)
-            return;
+        _settingsDismissMonitor = NSEvent.AddLocalMonitorForEventsMatchingMask(
+            NSEventMask.LeftMouseDown | NSEventMask.RightMouseDown | NSEventMask.OtherMouseDown,
+            OnLocalMouseDown);
+    }
 
-        Track[] playbackTracks = _queueTracks.Select(ToPlaybackTrack).ToArray();
-        PlayTracksRequested?.Invoke(playbackTracks, 0);
+    private NSEvent OnLocalMouseDown(NSEvent theEvent)
+    {
+        if (_settingsView.Hidden || Window is null || theEvent.Window != Window)
+            return theEvent;
+
+        CGPoint point = ConvertPointFromView(theEvent.LocationInWindow, null);
+        if (_settingsView.Frame.Contains(point) || _settingsButton.Frame.Contains(point))
+            return theEvent;
+
+        CloseSettings();
+        return theEvent;
     }
 
     private void RebuildContent(bool resetScroll)

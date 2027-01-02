@@ -13,5 +13,6 @@
   <ItemGroup>
     <BundleResource Include="Resources\AppIcon.png" />
     <BundleResource Include="Resources\MenuBarIcon.png" />
+    <BundleResource Include="Resources\MediaRemote\**\*" />
   </ItemGroup>
 </Project>

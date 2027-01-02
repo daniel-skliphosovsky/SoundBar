@@ -83,6 +83,7 @@ internal static class UiText
     public const string ScanningTitle = "Scanning your library";
     public const string ScanningSubtitle = "Looking for audio files in your folders";
     public const string ExternalPlayback = "External playback";
+    public const string LocalPlayback = "Local playback";
     public const string SystemAudio = "System audio";
     public const string ExternalMore = "More playback options";
     public const string SkipBackward = "Skip back 10 seconds";
@@ -117,6 +118,8 @@ internal static class UiText
 
     public static string FormatExternalSourceLine(ExternalMediaState state) =>
         $"{FormatExternalSource(state.ApplicationName)} · {ExternalPlayback}";
+
+    public static string FormatLocalSourceLine() => $"{AppName} · {LocalPlayback}";
 
     public static string FormatCollectionSubtitle(int trackCount, bool isScanning)
     {

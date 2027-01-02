@@ -1,5 +1,6 @@
 using SoundBar.Application.Abstractions;
 using SoundBar.Application.Library;
+using SoundBar.Application.Models;
 using SoundBar.Application.Playback;
 using SoundBar.Domain.Playback;
 using SoundBar.Presentation.Library;
@@ -28,9 +29,11 @@ internal sealed class AppCoordinator : IDisposable
     private readonly StatusBarController _statusBarController;
     private readonly NotchController? _notchController;
     private readonly AudioFilePicker _filePicker = new();
+    private readonly ExternalAudioReactiveFrameSource _externalFrameSource = new();
     private readonly NSTimer _positionTimer;
     private readonly NSTimer? _audioTimer;
     private bool _externalControlsActive;
+    private bool _localPlaybackEngaged;
     private bool _disposed;
 
     public AppCoordinator(
@@ -69,12 +72,11 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.QueueRemoveRequested += OnQueueRemoveRequested;
         _mainView.PlaybackOrderToggleRequested += OnPlaybackOrderToggleRequested;
         _mainView.QuitRequested += Quit;
-        _mainView.ContentSizeChanged += OnMainContentSizeChanged;
-        _mainView.ExternalTogglePlayPauseRequested += OnExternalTogglePlayPauseRequested;
-        _mainView.ExternalPreviousRequested += OnExternalPreviousRequested;
-        _mainView.ExternalNextRequested += OnExternalNextRequested;
-        _mainView.ExternalSeekRequested += OnExternalSeekRequested;
-        _mainView.ExternalVolumeChanged += OnExternalVolumeChanged;
+        _mainView.NowPlayingTogglePlayPauseRequested += TogglePlayPause;
+        _mainView.NowPlayingPreviousRequested += OnPreviousTrackRequested;
+        _mainView.NowPlayingNextRequested += OnNextTrackRequested;
+        _mainView.NowPlayingSeekRequested += SeekToFraction;
+        _mainView.VolumeChanged += OnVolumeChanged;
         _mainView.ExternalSkipBackwardRequested += OnExternalSkipBackwardRequested;
         _mainView.ExternalSkipForwardRequested += OnExternalSkipForwardRequested;
         _mainView.ExternalShuffleRequested += OnExternalShuffleRequested;
@@ -99,9 +101,7 @@ internal sealed class AppCoordinator : IDisposable
         _audioTimer = _notchController is not null
             ? CommonModeTimer.Create(
                 AudioRefreshInterval,
-                _ => _notchController.UpdateAudioFrame(
-                    _playbackController.AudioFrame,
-                    _systemVolumeProvider.Volume))
+                _ => UpdateNotchAudio())
             : null;
     }
 
@@ -122,12 +122,11 @@ internal sealed class AppCoordinator : IDisposable
         _mainView.QueueInsertRequested -= OnQueueInsertRequested;
         _mainView.QueueRemoveRequested -= OnQueueRemoveRequested;
         _mainView.PlaybackOrderToggleRequested -= OnPlaybackOrderToggleRequested;
-        _mainView.ContentSizeChanged -= OnMainContentSizeChanged;
-        _mainView.ExternalTogglePlayPauseRequested -= OnExternalTogglePlayPauseRequested;
-        _mainView.ExternalPreviousRequested -= OnExternalPreviousRequested;
-        _mainView.ExternalNextRequested -= OnExternalNextRequested;
-        _mainView.ExternalSeekRequested -= OnExternalSeekRequested;
-        _mainView.ExternalVolumeChanged -= OnExternalVolumeChanged;
+        _mainView.NowPlayingTogglePlayPauseRequested -= TogglePlayPause;
+        _mainView.NowPlayingPreviousRequested -= OnPreviousTrackRequested;
+        _mainView.NowPlayingNextRequested -= OnNextTrackRequested;
+        _mainView.NowPlayingSeekRequested -= SeekToFraction;
+        _mainView.VolumeChanged -= OnVolumeChanged;
         _mainView.ExternalSkipBackwardRequested -= OnExternalSkipBackwardRequested;
         _mainView.ExternalSkipForwardRequested -= OnExternalSkipForwardRequested;
         _mainView.ExternalShuffleRequested -= OnExternalShuffleRequested;
@@ -254,7 +253,7 @@ internal sealed class AppCoordinator : IDisposable
             return;
 
         AppColors.WinterMode = _winterMode.IsEnabled;
-        _mainView.ApplyTheme();
+        _mainView.ApplyWinterMode(_winterMode.IsEnabled);
         _libraryWindowController.ApplyTheme();
         _notchController?.ApplyWinterMode(_winterMode.IsEnabled);
     }
@@ -310,25 +309,38 @@ internal sealed class AppCoordinator : IDisposable
             NSApplication.SharedApplication.BeginInvokeOnMainThread(ApplyState);
     }
 
-    private void OnMainContentSizeChanged(CGSize size) =>
-        _statusBarController.UpdateContentSize(size);
-
-    private void OnExternalTogglePlayPauseRequested() =>
-        _externalMediaProvider.TogglePlayPause();
-
-    private void OnExternalPreviousRequested() =>
-        _externalMediaProvider.Previous();
-
-    private void OnExternalNextRequested() =>
-        _externalMediaProvider.Next();
-
-    private void OnExternalSeekRequested(double fraction) =>
-        _externalMediaProvider.SeekToFraction(fraction);
-
-    private void OnExternalVolumeChanged(float volume)
+    private void OnVolumeChanged(float volume)
     {
         _systemVolumeProvider.Volume = volume;
-        _mainView.ApplyExternalVolume(volume);
+        _mainView.ApplyVolume(volume);
+    }
+
+    private void UpdateNotchAudio()
+    {
+        if (_notchController is null)
+            return;
+
+        AudioReactiveFrame frame;
+        if (_externalControlsActive)
+        {
+            ExternalMediaState externalState = _externalMediaProvider.State;
+            if (externalState.IsActive && externalState.IsPlaying)
+            {
+                frame = _externalFrameSource.Update();
+            }
+            else
+            {
+                _externalFrameSource.Reset();
+                frame = AudioReactiveFrame.Silence;
+            }
+        }
+        else
+        {
+            _externalFrameSource.Reset();
+            frame = _playbackController.AudioFrame;
+        }
+
+        _notchController.UpdateAudioFrame(frame, _systemVolumeProvider.Volume);
     }
 
     private void OnExternalSkipBackwardRequested() =>
@@ -352,9 +364,15 @@ internal sealed class AppCoordinator : IDisposable
             return;
 
         PlaybackState localState = _playbackController.State;
-        ExternalMediaState externalState = _externalMediaProvider.State;
         bool localEngaged = localState.Track is not null
             && localState.Status is PlaybackStatus.Playing or PlaybackStatus.Loading;
+        if (localEngaged != _localPlaybackEngaged)
+        {
+            _localPlaybackEngaged = localEngaged;
+            _externalMediaProvider.SetLocalPlaybackActive(localEngaged);
+        }
+
+        ExternalMediaState externalState = _externalMediaProvider.State;
         _externalControlsActive = externalState.IsActive && !localEngaged;
         PlaybackState displayState = _externalControlsActive
             ? CreateExternalPlaybackState(externalState)
@@ -376,7 +394,8 @@ internal sealed class AppCoordinator : IDisposable
             UiText.FormatExternalTitle(external),
             UiText.FormatExternalSubtitle(external),
             applicationName,
-            external.Duration);
+            external.Duration,
+            external.Artwork);
 
         return new PlaybackState(
             track,

@@ -3,7 +3,7 @@ namespace SoundBar.Presentation.Player;
 internal static class MainPanelLayout
 {
     public const int Width = 340;
-    public const int Height = 432;
+    public const int Height = 556;
     public const int HorizontalMargin = 16;
     public const int HeaderTopOffset = 30;
 
@@ -40,7 +40,6 @@ internal static class MainPanelLayout
     public const int ExternalBarX = HorizontalMargin;
     public const int ExternalBarY = PickerY + PickerHeight + 6;
     public const int ExternalBarWidth = Width - HorizontalMargin * 2;
-    public const int ExpandedHeight = Height + ExternalBarHeight;
 
     public static CGSize Size => new(Width, Height);
 }
