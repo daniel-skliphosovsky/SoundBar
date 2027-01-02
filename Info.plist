@@ -10,5 +10,7 @@
   <string>APPL</string>
   <key>LSUIElement</key>
   <true/>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>SoundBar listens to system audio output so visual effects stay synchronized with audio playing in other apps.</string>
 </dict>
 </plist>

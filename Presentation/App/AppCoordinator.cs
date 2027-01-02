@@ -138,6 +138,7 @@ internal sealed class AppCoordinator : IDisposable
         _statusBarController.PopoverWillShow -= OnPopoverWillShow;
         _notchController?.Dispose();
         _statusBarController.Dispose();
+        _externalFrameSource.Dispose();
         _externalMediaProvider.Dispose();
         _playbackController.Dispose();
     }
@@ -326,17 +327,18 @@ internal sealed class AppCoordinator : IDisposable
             ExternalMediaState externalState = _externalMediaProvider.State;
             if (externalState.IsActive && externalState.IsPlaying)
             {
+                _externalFrameSource.SetActive(true);
                 frame = _externalFrameSource.Update();
             }
             else
             {
-                _externalFrameSource.Reset();
+                _externalFrameSource.SetActive(false);
                 frame = AudioReactiveFrame.Silence;
             }
         }
         else
         {
-            _externalFrameSource.Reset();
+            _externalFrameSource.SetActive(false);
             frame = _playbackController.AudioFrame;
         }
 
