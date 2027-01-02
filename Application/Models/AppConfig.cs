@@ -7,7 +7,10 @@ public sealed class AppConfig
 
 public sealed class HotkeyConfig
 {
-    public string InsertIntoQueue { get; set; } = "Q";
+    public const string DefaultInsertIntoQueue = "Q";
+    public const string DefaultRemoveFromQueue = "W";
 
-    public string RemoveFromQueue { get; set; } = "W";
+    public string InsertIntoQueue { get; set; } = DefaultInsertIntoQueue;
+
+    public string RemoveFromQueue { get; set; } = DefaultRemoveFromQueue;
 }

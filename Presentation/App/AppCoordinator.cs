@@ -15,6 +15,7 @@ namespace SoundBar.Presentation.App;
 
 internal sealed class AppCoordinator : IDisposable
 {
+    private const string ExternalTrackPathPrefix = "external:";
     private static readonly TimeSpan PositionRefreshInterval = TimeSpan.FromSeconds(0.1);
     private static readonly TimeSpan AudioRefreshInterval = TimeSpan.FromSeconds(1.0 / 60.0);
 
@@ -23,7 +24,6 @@ internal sealed class AppCoordinator : IDisposable
     private readonly IExternalMediaProvider _externalMediaProvider;
     private readonly ISystemVolumeProvider _systemVolumeProvider;
     private readonly WinterModeSettings _winterMode;
-    private readonly HotkeySettings _hotkeys;
     private readonly MainPlayerView _mainView;
     private readonly LibraryWindowController _libraryWindowController;
     private readonly StatusBarController _statusBarController;
@@ -50,7 +50,6 @@ internal sealed class AppCoordinator : IDisposable
         _externalMediaProvider = externalMediaProvider;
         _systemVolumeProvider = systemVolumeProvider;
         _winterMode = winterMode;
-        _hotkeys = hotkeys;
         _playbackController.StateChanged += OnPlaybackStateChanged;
         _playbackController.TrackCompleted += OnTrackCompleted;
         _libraryService.StateChanged += OnLibraryStateChanged;
@@ -116,6 +115,9 @@ internal sealed class AppCoordinator : IDisposable
         _playbackController.TrackCompleted -= OnTrackCompleted;
         _libraryService.StateChanged -= OnLibraryStateChanged;
         _externalMediaProvider.StateChanged -= OnExternalMediaStateChanged;
+        _mainView.OpenFileRequested -= OnOpenFileRequested;
+        _mainView.LibraryRequested -= OnLibraryRequested;
+        _mainView.QuitRequested -= Quit;
         _mainView.PlayTracksRequested -= OnMainPlayTracksRequested;
         _mainView.RatingChangeRequested -= OnRatingChangeRequested;
         _mainView.QueueInsertRequested -= OnQueueInsertRequested;
@@ -391,7 +393,7 @@ internal sealed class AppCoordinator : IDisposable
     {
         string applicationName = UiText.FormatExternalSource(external.ApplicationName);
         Track track = new(
-            $"external:{external.BundleIdentifier ?? applicationName}",
+            $"{ExternalTrackPathPrefix}{external.BundleIdentifier ?? applicationName}",
             UiText.FormatExternalTitle(external),
             UiText.FormatExternalSubtitle(external),
             applicationName,

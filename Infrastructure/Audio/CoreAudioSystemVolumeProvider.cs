@@ -7,6 +7,8 @@ namespace SoundBar.Infrastructure.Audio;
 internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
 {
     private const string CoreAudioFramework = "/System/Library/Frameworks/CoreAudio.framework/CoreAudio";
+    private const string AudioObjectGetPropertyDataEntryPoint = "AudioObjectGetPropertyData";
+    private const string AudioObjectSetPropertyDataEntryPoint = "AudioObjectSetPropertyData";
     private const uint SystemObjectId = 1;
     private const uint PropertyScopeGlobal = 0x676C6F62;
     private const uint PropertyScopeOutput = 0x6F757470;
@@ -277,7 +279,7 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
         out byte outIsSettable,
         ref uint ioPropertyDataSize);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectSetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectSetPropertyDataEntryPoint)]
     private static extern int AudioObjectSetPropertyData(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -286,7 +288,7 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
         uint inDataSize,
         ref float inData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectSetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectSetPropertyDataEntryPoint)]
     private static extern int AudioObjectSetPropertyData(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -295,7 +297,7 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
         uint inDataSize,
         ref uint inData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataFloat(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -304,7 +306,7 @@ internal sealed class CoreAudioSystemVolumeProvider : ISystemVolumeProvider
         ref uint ioDataSize,
         out float outData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataUInt32(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,

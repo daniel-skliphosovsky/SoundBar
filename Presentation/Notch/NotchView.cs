@@ -1,7 +1,6 @@
 using SoundBar.Application.Models;
 using SoundBar.Domain.Playback;
 using SoundBar.Presentation.Effects;
-using SoundBar.Presentation.Shared;
 using SoundBar.Presentation.Theming;
 
 namespace SoundBar.Presentation.Notch;

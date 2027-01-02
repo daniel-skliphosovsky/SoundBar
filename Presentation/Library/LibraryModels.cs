@@ -30,12 +30,18 @@ internal enum LibrarySidebarRowKind
     Action
 }
 
+internal enum LibrarySidebarAction
+{
+    NewPlaylist,
+    AddFolder
+}
+
 internal sealed record LibrarySidebarRow(
     LibrarySidebarRowKind Kind,
     string Title,
     string? CountText = null,
     LibraryCollection? Collection = null,
-    string? ActionKey = null);
+    LibrarySidebarAction? Action = null);
 
 internal enum LibraryListRowKind
 {
@@ -72,12 +78,6 @@ internal sealed class LibraryListRow
     public int Rating { get; init; }
 
     public int QueuePosition { get; set; }
-}
-
-internal static class LibrarySidebarActions
-{
-    public const string NewPlaylist = "new-playlist";
-    public const string AddFolder = "add-folder";
 }
 
 internal static class LibraryTrackGrouping
@@ -373,6 +373,6 @@ internal static class LibraryPlaylistContentBuilder
             parts.Add(folderName);
         }
 
-        return string.Join(" · ", parts);
+        return string.Join(UiText.MetadataSeparator, parts);
     }
 }

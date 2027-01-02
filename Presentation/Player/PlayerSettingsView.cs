@@ -8,6 +8,7 @@ namespace SoundBar.Presentation.Player;
 internal sealed class PlayerSettingsView : NSView
 {
     private const ushort EscapeKeyCode = 53;
+    private static readonly HotkeyAction[] HotkeyActions = Enum.GetValues<HotkeyAction>();
     private static readonly nfloat SectionCornerRadius = 10;
     private static readonly nfloat SectionInset = 12;
     private static readonly nfloat SidePadding = 16;
@@ -136,12 +137,12 @@ internal sealed class PlayerSettingsView : NSView
             return;
         }
 
-        for (int index = 0; index < 2; index++)
+        for (int index = 0; index < HotkeyActions.Length; index++)
         {
             if (!HotkeyRowRect(index).Contains(point))
                 continue;
 
-            HotkeyAction action = ActionForRow(index);
+            HotkeyAction action = HotkeyActions[index];
             _capturingAction = _capturingAction == action ? null : action;
             Window?.MakeFirstResponder(this);
             NeedsDisplay = true;
@@ -316,9 +317,9 @@ internal sealed class PlayerSettingsView : NSView
 
     private void DrawHotkeyShortcuts()
     {
-        for (int index = 0; index < 2; index++)
+        for (int index = 0; index < HotkeyActions.Length; index++)
         {
-            HotkeyAction action = ActionForRow(index);
+            HotkeyAction action = HotkeyActions[index];
             CGRect rowRect = HotkeyRowRect(index);
             bool hovered = _hoveredIndex == _displayOptions.Length + 1 + index;
             bool capturing = _capturingAction == action;
@@ -410,7 +411,7 @@ internal sealed class PlayerSettingsView : NSView
         if (WinterRowRect.Contains(point))
             return _displayOptions.Length;
 
-        for (int index = 0; index < 2; index++)
+        for (int index = 0; index < HotkeyActions.Length; index++)
         {
             if (HotkeyRowRect(index).Contains(point))
                 return _displayOptions.Length + 1 + index;
@@ -418,9 +419,4 @@ internal sealed class PlayerSettingsView : NSView
 
         return -1;
     }
-
-    private static HotkeyAction ActionForRow(int index) =>
-        index == 0
-            ? HotkeyAction.InsertIntoQueue
-            : HotkeyAction.RemoveFromQueue;
 }

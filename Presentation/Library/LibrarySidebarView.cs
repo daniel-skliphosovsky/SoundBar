@@ -15,6 +15,7 @@ internal sealed class LibrarySidebarView : NSView
     private static readonly nfloat SideInset = 8;
     private static readonly nfloat RowCornerRadius = 7;
     private static readonly nfloat TextInset = 10;
+    private const string ActionPrefix = "+ ";
 
     private readonly List<LibrarySidebarRow> _rows = new();
     private readonly List<nfloat> _rowTops = new();
@@ -33,7 +34,7 @@ internal sealed class LibrarySidebarView : NSView
 
     public event Action<LibraryCollection>? SelectionChanged;
 
-    public event Action<string>? ActionRequested;
+    public event Action<LibrarySidebarAction>? ActionRequested;
 
     public override bool AcceptsFirstMouse(NSEvent? evt) => true;
 
@@ -56,12 +57,12 @@ internal sealed class LibrarySidebarView : NSView
 
         _rows.Add(new LibrarySidebarRow(
             LibrarySidebarRowKind.Action,
-            "+ " + UiText.NewPlaylist,
-            ActionKey: LibrarySidebarActions.NewPlaylist));
+            ActionPrefix + UiText.NewPlaylist,
+            Action: LibrarySidebarAction.NewPlaylist));
         _rows.Add(new LibrarySidebarRow(
             LibrarySidebarRowKind.Action,
-            "+ " + UiText.AddFolder,
-            ActionKey: LibrarySidebarActions.AddFolder));
+            ActionPrefix + UiText.AddFolder,
+            Action: LibrarySidebarAction.AddFolder));
 
         RecalculateLayout();
         UpdateHoveredIndex(-1);
@@ -115,9 +116,9 @@ internal sealed class LibrarySidebarView : NSView
             return;
 
         LibrarySidebarRow row = _rows[index];
-        if (row.Kind == LibrarySidebarRowKind.Action && row.ActionKey is not null)
+        if (row.Kind == LibrarySidebarRowKind.Action && row.Action is LibrarySidebarAction action)
         {
-            ActionRequested?.Invoke(row.ActionKey);
+            ActionRequested?.Invoke(action);
             return;
         }
 

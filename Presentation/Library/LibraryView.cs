@@ -266,12 +266,18 @@ internal sealed class LibraryView : NSView
         RebuildContent(resetScroll: true, updateSidebar: false);
     }
 
-    private void OnSidebarActionRequested(string actionKey)
+    private void OnSidebarActionRequested(LibrarySidebarAction action)
     {
-        if (actionKey == LibrarySidebarActions.NewPlaylist)
-            NewPlaylistRequested?.Invoke();
-        else if (actionKey == LibrarySidebarActions.AddFolder)
-            AddFolderRequested?.Invoke();
+        switch (action)
+        {
+            case LibrarySidebarAction.NewPlaylist:
+                NewPlaylistRequested?.Invoke();
+                break;
+
+            case LibrarySidebarAction.AddFolder:
+                AddFolderRequested?.Invoke();
+                break;
+        }
     }
 
     private void OnAddTracksRequested()

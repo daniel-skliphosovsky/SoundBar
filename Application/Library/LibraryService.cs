@@ -6,6 +6,9 @@ namespace SoundBar.Application.Library;
 
 public sealed class LibraryService
 {
+    public const string DefaultPlaylistName = "New Playlist";
+    private const string IdFormat = "N";
+
     private readonly ILibraryStore _store;
     private readonly IFolderScanner _scanner;
     private readonly object _sync = new();
@@ -167,7 +170,7 @@ public sealed class LibraryService
         {
             source = _folders.FirstOrDefault(folder =>
                 string.Equals(folder.Path, normalizedPath, StringComparison.OrdinalIgnoreCase))
-                ?? new FolderSource(Guid.NewGuid().ToString("N"), normalizedPath);
+                ?? new FolderSource(Guid.NewGuid().ToString(IdFormat), normalizedPath);
 
             if (_folderTracks.ContainsKey(source.Id) is false)
             {
@@ -231,7 +234,7 @@ public sealed class LibraryService
         {
             string uniqueName = CreateUniquePlaylistNameLocked(name, excludedId: null);
             playlist = new CustomPlaylist(
-                Guid.NewGuid().ToString("N"),
+                Guid.NewGuid().ToString(IdFormat),
                 uniqueName,
                 Array.Empty<string>());
             _playlists = _playlists.Append(playlist).ToArray();
@@ -384,46 +387,6 @@ public sealed class LibraryService
         return changed;
     }
 
-    public void SetPlaylistTracks(string playlistId, IReadOnlyList<string> trackPaths)
-    {
-        bool changed = false;
-
-        lock (_sync)
-        {
-            int index = IndexOfPlaylistLocked(playlistId);
-            if (index < 0)
-                return;
-
-            HashSet<string> availablePaths = new(
-                _folderTracks.Values
-                    .SelectMany(tracks => tracks)
-                    .Select(track => track.FilePath)
-                    .Concat(_externalTracks.Keys),
-                StringComparer.Ordinal);
-            HashSet<string> uniquePaths = new(StringComparer.Ordinal);
-            List<string> filteredPaths = new();
-
-            foreach (string trackPath in trackPaths)
-            {
-                if (availablePaths.Contains(trackPath) && uniquePaths.Add(trackPath))
-                    filteredPaths.Add(trackPath);
-            }
-
-            CustomPlaylist updated = _playlists[index] with
-            {
-                TrackPaths = filteredPaths.ToArray()
-            };
-            List<CustomPlaylist> playlists = _playlists.ToList();
-            playlists[index] = updated;
-            _playlists = playlists.ToArray();
-            SaveLocked();
-            changed = true;
-        }
-
-        if (changed)
-            NotifyStateChanged();
-    }
-
     private void RemoveMissingPlaylistTracksLocked()
     {
         HashSet<string> availablePaths = new(
@@ -446,7 +409,7 @@ public sealed class LibraryService
     private string CreateUniquePlaylistNameLocked(string? requestedName, string? excludedId)
     {
         string baseName = string.IsNullOrWhiteSpace(requestedName)
-            ? "New Playlist"
+            ? DefaultPlaylistName
             : requestedName.Trim();
         string candidate = baseName;
         int suffix = 2;
@@ -546,7 +509,7 @@ public sealed class LibraryService
             }
 
             string id = string.IsNullOrWhiteSpace(folder.Id)
-                ? Guid.NewGuid().ToString("N")
+                ? Guid.NewGuid().ToString(IdFormat)
                 : folder.Id;
             if (!ids.Add(id) || !paths.Add(path))
                 continue;
@@ -592,7 +555,7 @@ public sealed class LibraryService
                 continue;
 
             string id = string.IsNullOrWhiteSpace(playlist.Id)
-                ? Guid.NewGuid().ToString("N")
+                ? Guid.NewGuid().ToString(IdFormat)
                 : playlist.Id;
             if (!ids.Add(id))
                 continue;

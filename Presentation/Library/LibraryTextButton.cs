@@ -1,5 +1,4 @@
 using ObjCRuntime;
-using SoundBar.Presentation.Shared;
 using SoundBar.Presentation.Theming;
 
 namespace SoundBar.Presentation.Library;

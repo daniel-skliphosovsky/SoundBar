@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using AppKit;
 using SoundBar.Application.Abstractions;
 using SoundBar.Domain.Playback;
 
@@ -23,19 +22,49 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
     private static readonly long PauseOutputGraceTicks = Stopwatch.Frequency * 3 / 2;
     private const double PositionReportIntervalSeconds = 0.2;
     private const double PositionChangeToleranceSeconds = 0.02;
+    private const double SkipIntervalSeconds = 10;
     private const int InitialOutputConfirmationCount = 2;
     private const string MusicBundleId = "com.apple.Music";
     private const string SafariBundleId = "com.apple.Safari";
+    private const string QuickTimeBundleId = "com.apple.QuickTimePlayerX";
+    private const string TvBundleId = "com.apple.TV";
+    private const string PodcastsBundleId = "com.apple.Podcasts";
+    private const string BooksBundleId = "com.apple.iBooksX";
+    private const string WebKitContentBundleId = "com.apple.WebKit.WebContent";
+    private const string WebKitBundlePrefix = "com.apple.WebKit.";
+    private const string AppleBundlePrefix = "com.apple.";
+    private const string ChromeBundleId = "com.google.Chrome";
+    private const string BraveBundleId = "com.brave.Browser";
+    private const string EdgeBundleId = "com.microsoft.edgemac";
+    private const string ArcBundleId = "company.thebrowser.Browser";
+    private const string FirefoxBundleId = "org.mozilla.firefox";
+    private const string SpotifyBundleId = "com.spotify.client";
+    private const string OwnBundlePrefix = "com.soundbar";
+    private const string PidIdentityPrefix = "pid:";
+    private const string SafariDisplayName = "Safari";
+    private const string MusicDisplayName = "Music";
+    private const string QuickTimeDisplayName = "QuickTime Player";
+    private const string TvDisplayName = "TV";
+    private const string PodcastsDisplayName = "Podcasts";
+    private const string BooksDisplayName = "Books";
+    private const string ChromeDisplayName = "Google Chrome";
+    private const string BraveDisplayName = "Brave";
+    private const string EdgeDisplayName = "Microsoft Edge";
+    private const string ArcDisplayName = "Arc";
+    private const string FirefoxDisplayName = "Firefox";
+    private const string SpotifyDisplayName = "Spotify";
+    private const string FallbackDisplayName = "External audio";
+    private const string AudioObjectGetPropertyDataEntryPoint = "AudioObjectGetPropertyData";
 
     private static readonly HashSet<string> AllowedAppleBundles = new(StringComparer.OrdinalIgnoreCase)
     {
         MusicBundleId,
-        "com.apple.Safari",
-        "com.apple.QuickTimePlayerX",
-        "com.apple.TV",
-        "com.apple.Podcasts",
-        "com.apple.iBooksX",
-        "com.apple.WebKit.WebContent"
+        SafariBundleId,
+        QuickTimeBundleId,
+        TvBundleId,
+        PodcastsBundleId,
+        BooksBundleId,
+        WebKitContentBundleId
     };
 
     private readonly MediaRemoteClient? _mediaRemote;
@@ -206,7 +235,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             return;
 
         _mediaRemote?.SendCommand(MediaRemoteClient.SkipForwardCommand);
-        _positionSeconds = GetCurrentPositionSeconds() + 10;
+        _positionSeconds = GetCurrentPositionSeconds() + SkipIntervalSeconds;
         _positionTimestamp = Stopwatch.GetTimestamp();
         if (_durationSeconds > 0)
             _positionSeconds = Math.Min(_positionSeconds, _durationSeconds);
@@ -219,7 +248,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             return;
 
         _mediaRemote?.SendCommand(MediaRemoteClient.SkipBackwardCommand);
-        _positionSeconds = Math.Max(0, GetCurrentPositionSeconds() - 10);
+        _positionSeconds = Math.Max(0, GetCurrentPositionSeconds() - SkipIntervalSeconds);
         _positionTimestamp = Stopwatch.GetTimestamp();
         PublishState();
     }
@@ -666,7 +695,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
             return null;
 
         string identity = string.IsNullOrWhiteSpace(canonicalBundle)
-            ? $"pid:{pid}"
+            ? $"{PidIdentityPrefix}{pid}"
             : canonicalBundle;
         string bundle = string.IsNullOrWhiteSpace(canonicalBundle)
             ? rawBundleId
@@ -680,13 +709,13 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         if (string.IsNullOrWhiteSpace(bundleIdentifier))
             return false;
 
-        return bundleIdentifier.StartsWith("com.soundbar", StringComparison.OrdinalIgnoreCase);
+        return bundleIdentifier.StartsWith(OwnBundlePrefix, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsIgnoredAppleProcess(string rawBundleId, string canonicalBundleId)
     {
         if (string.IsNullOrWhiteSpace(rawBundleId)
-            || !rawBundleId.StartsWith("com.apple.", StringComparison.OrdinalIgnoreCase))
+            || !rawBundleId.StartsWith(AppleBundlePrefix, StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }
@@ -705,29 +734,29 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         if (string.IsNullOrWhiteSpace(bundleIdentifier))
             return string.Empty;
 
-        if (bundleIdentifier.StartsWith("com.apple.Safari", StringComparison.OrdinalIgnoreCase)
-            || bundleIdentifier.StartsWith("com.apple.WebKit.", StringComparison.OrdinalIgnoreCase))
+        if (bundleIdentifier.StartsWith(SafariBundleId, StringComparison.OrdinalIgnoreCase)
+            || bundleIdentifier.StartsWith(WebKitBundlePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            return "com.apple.Safari";
+            return SafariBundleId;
         }
 
-        if (bundleIdentifier.StartsWith("com.google.Chrome", StringComparison.OrdinalIgnoreCase))
-            return "com.google.Chrome";
+        if (bundleIdentifier.StartsWith(ChromeBundleId, StringComparison.OrdinalIgnoreCase))
+            return ChromeBundleId;
 
-        if (bundleIdentifier.StartsWith("com.brave.Browser", StringComparison.OrdinalIgnoreCase))
-            return "com.brave.Browser";
+        if (bundleIdentifier.StartsWith(BraveBundleId, StringComparison.OrdinalIgnoreCase))
+            return BraveBundleId;
 
-        if (bundleIdentifier.StartsWith("com.microsoft.edgemac", StringComparison.OrdinalIgnoreCase))
-            return "com.microsoft.edgemac";
+        if (bundleIdentifier.StartsWith(EdgeBundleId, StringComparison.OrdinalIgnoreCase))
+            return EdgeBundleId;
 
-        if (bundleIdentifier.StartsWith("company.thebrowser.Browser", StringComparison.OrdinalIgnoreCase))
-            return "company.thebrowser.Browser";
+        if (bundleIdentifier.StartsWith(ArcBundleId, StringComparison.OrdinalIgnoreCase))
+            return ArcBundleId;
 
-        if (bundleIdentifier.StartsWith("org.mozilla.firefox", StringComparison.OrdinalIgnoreCase))
-            return "org.mozilla.firefox";
+        if (bundleIdentifier.StartsWith(FirefoxBundleId, StringComparison.OrdinalIgnoreCase))
+            return FirefoxBundleId;
 
-        if (bundleIdentifier.StartsWith("com.spotify.client", StringComparison.OrdinalIgnoreCase))
-            return "com.spotify.client";
+        if (bundleIdentifier.StartsWith(SpotifyBundleId, StringComparison.OrdinalIgnoreCase))
+            return SpotifyBundleId;
 
         return bundleIdentifier;
     }
@@ -740,18 +769,18 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         string canonical = ResolveCanonicalBundleId(bundleIdentifier);
         return canonical switch
         {
-            "com.apple.Safari" => "Safari",
-            "com.apple.Music" => "Music",
-            "com.apple.QuickTimePlayerX" => "QuickTime Player",
-            "com.apple.TV" => "TV",
-            "com.apple.Podcasts" => "Podcasts",
-            "com.apple.iBooksX" => "Books",
-            "com.google.Chrome" => "Google Chrome",
-            "com.brave.Browser" => "Brave",
-            "com.microsoft.edgemac" => "Microsoft Edge",
-            "company.thebrowser.Browser" => "Arc",
-            "org.mozilla.firefox" => "Firefox",
-            "com.spotify.client" => "Spotify",
+            SafariBundleId => SafariDisplayName,
+            MusicBundleId => MusicDisplayName,
+            QuickTimeBundleId => QuickTimeDisplayName,
+            TvBundleId => TvDisplayName,
+            PodcastsBundleId => PodcastsDisplayName,
+            BooksBundleId => BooksDisplayName,
+            ChromeBundleId => ChromeDisplayName,
+            BraveBundleId => BraveDisplayName,
+            EdgeBundleId => EdgeDisplayName,
+            ArcBundleId => ArcDisplayName,
+            FirefoxBundleId => FirefoxDisplayName,
+            SpotifyBundleId => SpotifyDisplayName,
             _ => ResolveFallbackDisplayName(runningApplication, bundleIdentifier, pid)
         };
     }
@@ -774,7 +803,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         }
         catch
         {
-            return "External audio";
+            return FallbackDisplayName;
         }
     }
 
@@ -870,7 +899,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         IntPtr inQualifierData,
         out uint outDataSize);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataUInt32(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -879,7 +908,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         ref uint ioDataSize,
         out uint outData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataUInt32Array(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -888,7 +917,7 @@ internal sealed class SystemExternalMediaProvider : IExternalMediaProvider
         ref uint ioDataSize,
         [Out] uint[] outData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataPointer(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,

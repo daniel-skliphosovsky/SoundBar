@@ -6,7 +6,6 @@ internal sealed class MediaRemoteClient
 {
     public const int PlayCommand = 0;
     public const int PauseCommand = 1;
-    public const int TogglePlayPauseCommand = 2;
     public const int StopCommand = 3;
     public const int NextTrackCommand = 4;
     public const int PreviousTrackCommand = 5;
@@ -17,6 +16,8 @@ internal sealed class MediaRemoteClient
 
     private const string FrameworkPath =
         "/System/Library/PrivateFrameworks/MediaRemote.framework/MediaRemote";
+    private const string SendCommandExport = "MRMediaRemoteSendCommand";
+    private const string SetElapsedTimeExport = "MRMediaRemoteSetElapsedTime";
 
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate byte SendCommandDelegate(int command, IntPtr options);
@@ -42,8 +43,8 @@ internal sealed class MediaRemoteClient
             if (!NativeLibrary.TryLoad(FrameworkPath, out IntPtr handle))
                 return null;
 
-            if (!NativeLibrary.TryGetExport(handle, "MRMediaRemoteSendCommand", out IntPtr sendPtr)
-                || !NativeLibrary.TryGetExport(handle, "MRMediaRemoteSetElapsedTime", out IntPtr seekPtr))
+            if (!NativeLibrary.TryGetExport(handle, SendCommandExport, out IntPtr sendPtr)
+                || !NativeLibrary.TryGetExport(handle, SetElapsedTimeExport, out IntPtr seekPtr))
             {
                 return null;
             }

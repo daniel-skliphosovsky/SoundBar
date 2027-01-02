@@ -1,9 +1,14 @@
+using SoundBar.Presentation.Shared;
+
 namespace SoundBar.Presentation.Effects;
 
 internal sealed class SoundEffectSettings
 {
-    private const string TypeKey = "SoundBar.EffectType";
-    private const string ColorKey = "SoundBar.EffectColor";
+    private const string KeyPrefix = "SoundBar.";
+    private const string TypeKey = KeyPrefix + "EffectType";
+    private const string ColorKey = KeyPrefix + "EffectColor";
+    private const string EffectDescriptionPrefix = "Effect: ";
+    private const string GradientDescriptionPrefix = "Gradient: ";
 
     private static readonly SoundEffectType[] Types = Enum.GetValues<SoundEffectType>();
     private static readonly SoundEffectColor[] Colors = Enum.GetValues<SoundEffectColor>();
@@ -14,20 +19,20 @@ internal sealed class SoundEffectSettings
 
     public string TypeSymbol => Type switch
     {
-        SoundEffectType.Off => "nosign",
-        SoundEffectType.Pulse => "bolt.fill",
-        SoundEffectType.Spectrum => "chart.bar.fill",
-        SoundEffectType.Retro => "square.grid.3x3.fill",
-        SoundEffectType.Ripple => "dot.radiowaves.left.and.right",
-        SoundEffectType.Lava => "flame.fill",
-        _ => "sparkles"
+        SoundEffectType.Off => AppSymbols.EffectOff,
+        SoundEffectType.Pulse => AppSymbols.EffectPulse,
+        SoundEffectType.Spectrum => AppSymbols.EffectSpectrum,
+        SoundEffectType.Retro => AppSymbols.EffectRetro,
+        SoundEffectType.Ripple => AppSymbols.EffectRipple,
+        SoundEffectType.Lava => AppSymbols.EffectLava,
+        _ => AppSymbols.EffectGlow
     };
 
     public SoundEffectGradient Gradient => SoundEffectPalette.Resolve(Color);
 
-    public string TypeDescription => $"Effect: {Type}";
+    public string TypeDescription => $"{EffectDescriptionPrefix}{Type}";
 
-    public string ColorDescription => $"Gradient: {Color}";
+    public string ColorDescription => $"{GradientDescriptionPrefix}{Color}";
 
     public static SoundEffectSettings Load()
     {

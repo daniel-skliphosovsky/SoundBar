@@ -9,6 +9,8 @@ namespace SoundBar.Presentation.Player;
 [Register(nameof(MainPlayerView))]
 internal sealed class MainPlayerView : NSView
 {
+    private const string QueueSignatureSeparator = "\n";
+
     private readonly NSVisualEffectView _glassEffect;
     private readonly WinterTintView _winterTint;
     private readonly PlayerButton _quitButton;
@@ -407,7 +409,7 @@ internal sealed class MainPlayerView : NSView
 
         menu.AddItem(NSMenuItem.SeparatorItem);
         menu.AddItem(new NSMenuItem(
-            UiText.LibraryButton + "\u2026",
+            UiText.LibraryButton + UiText.Ellipsis,
             (_, _) => LibraryRequested?.Invoke()));
 
         menu.PopUpMenu(null, point, _pickerView);
@@ -621,7 +623,7 @@ internal sealed class MainPlayerView : NSView
     }
 
     private static string BuildQueueSignature(PlaybackState state) =>
-        string.Join("\n", state.Queue.Select(track => track.FilePath));
+        string.Join(QueueSignatureSeparator, state.Queue.Select(track => track.FilePath));
 
     private static void SetShortcutHint(NSMenuItem item, HotkeyGesture gesture)
     {

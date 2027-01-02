@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
-using AppKit;
 
 namespace SoundBar.Infrastructure.Media;
 
@@ -19,6 +18,26 @@ internal sealed record SystemNowPlayingInfo(
 
 internal sealed class SystemNowPlayingReader
 {
+    private const string PerlExecutable = "/usr/bin/perl";
+    private const string ResourcesFolderName = "Resources";
+    private const string AdapterFolderName = "MediaRemote";
+    private const string AdapterScriptFileName = "mediaremote-adapter.pl";
+    private const string AdapterFrameworkFolderName = "MediaRemoteAdapter.framework";
+    private const string GetCommand = "get";
+    private const string NowFlag = "--now";
+    private const string TitleKey = "title";
+    private const string BundleIdentifierKey = "bundleIdentifier";
+    private const string ParentBundleIdentifierKey = "parentApplicationBundleIdentifier";
+    private const string ProcessIdentifierKey = "processIdentifier";
+    private const string ArtistKey = "artist";
+    private const string ContentItemIdentifierKey = "contentItemIdentifier";
+    private const string UniqueIdentifierKey = "uniqueIdentifier";
+    private const string DurationKey = "duration";
+    private const string ElapsedTimeNowKey = "elapsedTimeNow";
+    private const string ElapsedTimeKey = "elapsedTime";
+    private const string PlayingKey = "playing";
+    private const string ArtworkDataKey = "artworkData";
+
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(3);
 
     private readonly string _scriptPath;
@@ -29,15 +48,15 @@ internal sealed class SystemNowPlayingReader
     public SystemNowPlayingReader()
     {
         string resourceRoot = NSBundle.MainBundle.ResourcePath
-            ?? Path.Combine(AppContext.BaseDirectory, "..", "Resources");
+            ?? Path.Combine(AppContext.BaseDirectory, "..", ResourcesFolderName);
         _scriptPath = Path.Combine(
             resourceRoot,
-            "MediaRemote",
-            "mediaremote-adapter.pl");
+            AdapterFolderName,
+            AdapterScriptFileName);
         _frameworkPath = Path.Combine(
             resourceRoot,
-            "MediaRemote",
-            "MediaRemoteAdapter.framework");
+            AdapterFolderName,
+            AdapterFrameworkFolderName);
     }
 
     public bool IsAvailable =>
@@ -52,7 +71,7 @@ internal sealed class SystemNowPlayingReader
         {
             ProcessStartInfo startInfo = new()
             {
-                FileName = "/usr/bin/perl",
+                FileName = PerlExecutable,
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -60,8 +79,8 @@ internal sealed class SystemNowPlayingReader
             };
             startInfo.ArgumentList.Add(_scriptPath);
             startInfo.ArgumentList.Add(_frameworkPath);
-            startInfo.ArgumentList.Add("get");
-            startInfo.ArgumentList.Add("--now");
+            startInfo.ArgumentList.Add(GetCommand);
+            startInfo.ArgumentList.Add(NowFlag);
 
             using Process process = new() { StartInfo = startInfo };
             if (!process.Start())
@@ -108,22 +127,22 @@ internal sealed class SystemNowPlayingReader
         if (root.ValueKind != JsonValueKind.Object)
             return null;
 
-        string? title = GetString(root, "title");
+        string? title = GetString(root, TitleKey);
         if (string.IsNullOrWhiteSpace(title))
             return null;
 
-        string? bundleIdentifier = GetString(root, "bundleIdentifier");
-        string? parentBundleIdentifier = GetString(root, "parentApplicationBundleIdentifier");
-        int processIdentifier = (int)Math.Round(GetDouble(root, "processIdentifier") ?? 0);
-        string? artist = GetString(root, "artist");
-        string? contentIdentifier = GetString(root, "contentItemIdentifier");
-        string? uniqueIdentifier = GetString(root, "uniqueIdentifier");
-        double durationSeconds = Math.Max(0, GetDouble(root, "duration") ?? 0);
-        double elapsedSeconds = GetDouble(root, "elapsedTimeNow")
-            ?? GetDouble(root, "elapsedTime")
+        string? bundleIdentifier = GetString(root, BundleIdentifierKey);
+        string? parentBundleIdentifier = GetString(root, ParentBundleIdentifierKey);
+        int processIdentifier = (int)Math.Round(GetDouble(root, ProcessIdentifierKey) ?? 0);
+        string? artist = GetString(root, ArtistKey);
+        string? contentIdentifier = GetString(root, ContentItemIdentifierKey);
+        string? uniqueIdentifier = GetString(root, UniqueIdentifierKey);
+        double durationSeconds = Math.Max(0, GetDouble(root, DurationKey) ?? 0);
+        double elapsedSeconds = GetDouble(root, ElapsedTimeNowKey)
+            ?? GetDouble(root, ElapsedTimeKey)
             ?? 0;
-        bool playing = GetBool(root, "playing") ?? false;
-        byte[]? artwork = ReadArtwork(GetString(root, "artworkData"));
+        bool playing = GetBool(root, PlayingKey) ?? false;
+        byte[]? artwork = ReadArtwork(GetString(root, ArtworkDataKey));
 
         string identity = !string.IsNullOrWhiteSpace(contentIdentifier)
             ? contentIdentifier

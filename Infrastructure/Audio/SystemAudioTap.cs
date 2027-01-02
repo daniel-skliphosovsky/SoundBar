@@ -21,18 +21,48 @@ internal sealed unsafe class SystemAudioTap : IDisposable
     private const uint FormatFlagIsFloat = 1;
     private const uint FormatFlagIsBigEndian = 2;
     private const uint FormatFlagIsNonInterleaved = 32;
+    private const string TapName = "SoundBar System Audio Tap";
+    private const string CatTapDescriptionClass = "CATapDescription";
+    private const string NsArrayClass = "NSArray";
+    private const string NsUuidClass = "NSUUID";
+    private const string NsMutableDictionaryClass = "NSMutableDictionary";
+    private const string NsMutableArrayClass = "NSMutableArray";
+    private const string NsNumberClass = "NSNumber";
+    private const string AllocSelector = "alloc";
+    private const string InitSelector = "init";
+    private const string ReleaseSelector = "release";
+    private const string InitGlobalTapSelector = "initStereoGlobalTapButExcludeProcesses:";
+    private const string InitWithUuidStringSelector = "initWithUUIDString:";
+    private const string SetUuidSelector = "setUUID:";
+    private const string SetPrivateSelector = "setPrivate:";
+    private const string SetNameSelector = "setName:";
+    private const string SetObjectForKeySelector = "setObject:forKey:";
+    private const string AddObjectSelector = "addObject:";
+    private const string InitWithBoolSelector = "initWithBool:";
+    private const string DescriptionNameKey = "name";
+    private const string DescriptionUidKey = "uid";
+    private const string DescriptionMasterKey = "master";
+    private const string DescriptionPrivateKey = "private";
+    private const string DescriptionStackedKey = "stacked";
+    private const string DescriptionTapAutoStartKey = "tapautostart";
+    private const string DescriptionSubDevicesKey = "subdevices";
+    private const string DescriptionTapsKey = "taps";
+    private const string DescriptionDriftKey = "drift";
+    private const string ObjCMsgSendEntryPoint = "objc_msgSend";
+    private const string AudioObjectGetPropertyDataEntryPoint = "AudioObjectGetPropertyData";
+    private const string GuidFormatN = "N";
 
-    private static readonly IntPtr SelAlloc = sel_registerName("alloc");
-    private static readonly IntPtr SelInit = sel_registerName("init");
-    private static readonly IntPtr SelRelease = sel_registerName("release");
-    private static readonly IntPtr SelInitGlobalTap = sel_registerName("initStereoGlobalTapButExcludeProcesses:");
-    private static readonly IntPtr SelInitWithUuidString = sel_registerName("initWithUUIDString:");
-    private static readonly IntPtr SelSetUuid = sel_registerName("setUUID:");
-    private static readonly IntPtr SelSetPrivate = sel_registerName("setPrivate:");
-    private static readonly IntPtr SelSetName = sel_registerName("setName:");
-    private static readonly IntPtr SelSetObjectForKey = sel_registerName("setObject:forKey:");
-    private static readonly IntPtr SelAddObject = sel_registerName("addObject:");
-    private static readonly IntPtr SelInitWithBool = sel_registerName("initWithBool:");
+    private static readonly IntPtr SelAlloc = sel_registerName(AllocSelector);
+    private static readonly IntPtr SelInit = sel_registerName(InitSelector);
+    private static readonly IntPtr SelRelease = sel_registerName(ReleaseSelector);
+    private static readonly IntPtr SelInitGlobalTap = sel_registerName(InitGlobalTapSelector);
+    private static readonly IntPtr SelInitWithUuidString = sel_registerName(InitWithUuidStringSelector);
+    private static readonly IntPtr SelSetUuid = sel_registerName(SetUuidSelector);
+    private static readonly IntPtr SelSetPrivate = sel_registerName(SetPrivateSelector);
+    private static readonly IntPtr SelSetName = sel_registerName(SetNameSelector);
+    private static readonly IntPtr SelSetObjectForKey = sel_registerName(SetObjectForKeySelector);
+    private static readonly IntPtr SelAddObject = sel_registerName(AddObjectSelector);
+    private static readonly IntPtr SelInitWithBool = sel_registerName(InitWithBoolSelector);
 
     private readonly object _controlSync = new();
     private readonly SemaphoreSlim _operationGate = new(1, 1);
@@ -170,9 +200,9 @@ internal sealed unsafe class SystemAudioTap : IDisposable
             if (!TryReadDeviceUid(outputDeviceId, out outputUid))
                 return;
 
-            IntPtr catClass = objc_getClass("CATapDescription");
-            IntPtr arrayClass = objc_getClass("NSArray");
-            IntPtr uuidClass = objc_getClass("NSUUID");
+            IntPtr catClass = objc_getClass(CatTapDescriptionClass);
+            IntPtr arrayClass = objc_getClass(NsArrayClass);
+            IntPtr uuidClass = objc_getClass(NsUuidClass);
             if (catClass == IntPtr.Zero || arrayClass == IntPtr.Zero || uuidClass == IntPtr.Zero)
                 return;
 
@@ -195,7 +225,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
 
             MsgSendVoid1Ptr(description, SelSetUuid, uuid);
             MsgSendVoidByte(description, SelSetPrivate, 1);
-            name = CreateCFString("SoundBar System Audio Tap");
+            name = CreateCFString(TapName);
             MsgSendVoid1Ptr(description, SelSetName, name);
 
             int status = AudioHardwareCreateProcessTap(description, out _tapId);
@@ -320,50 +350,50 @@ internal sealed unsafe class SystemAudioTap : IDisposable
         if (description == IntPtr.Zero)
             return IntPtr.Zero;
 
-        IntPtr value = CreateCFString("SoundBar System Audio Tap");
-        SetObject(description, "name", value);
+        IntPtr value = CreateCFString(TapName);
+        SetObject(description, DescriptionNameKey, value);
         CFRelease(value);
-        value = CreateCFString(Guid.NewGuid().ToString("N"));
-        SetObject(description, "uid", value);
+        value = CreateCFString(Guid.NewGuid().ToString(GuidFormatN));
+        SetObject(description, DescriptionUidKey, value);
         CFRelease(value);
-        SetObject(description, "master", outputUid);
+        SetObject(description, DescriptionMasterKey, outputUid);
 
         IntPtr flag = CreateBoolNumber(true);
-        SetObject(description, "private", flag);
+        SetObject(description, DescriptionPrivateKey, flag);
         ReleaseObj(flag);
 
         flag = CreateBoolNumber(false);
-        SetObject(description, "stacked", flag);
+        SetObject(description, DescriptionStackedKey, flag);
         ReleaseObj(flag);
 
         flag = CreateBoolNumber(true);
-        SetObject(description, "tapautostart", flag);
+        SetObject(description, DescriptionTapAutoStartKey, flag);
         ReleaseObj(flag);
 
         IntPtr subDevice = CreateMutableDictionary();
-        SetObject(subDevice, "uid", outputUid);
+        SetObject(subDevice, DescriptionUidKey, outputUid);
         IntPtr subDeviceList = CreateMutableArray();
         MsgSendVoid1Ptr(subDeviceList, SelAddObject, subDevice);
         ReleaseObj(subDevice);
-        SetObject(description, "subdevices", subDeviceList);
+        SetObject(description, DescriptionSubDevicesKey, subDeviceList);
         ReleaseObj(subDeviceList);
 
         IntPtr tapItem = CreateMutableDictionary();
-        SetObject(tapItem, "uid", tapUidString);
+        SetObject(tapItem, DescriptionUidKey, tapUidString);
         flag = CreateBoolNumber(true);
-        SetObject(tapItem, "drift", flag);
+        SetObject(tapItem, DescriptionDriftKey, flag);
         ReleaseObj(flag);
         IntPtr tapList = CreateMutableArray();
         MsgSendVoid1Ptr(tapList, SelAddObject, tapItem);
         ReleaseObj(tapItem);
-        SetObject(description, "taps", tapList);
+        SetObject(description, DescriptionTapsKey, tapList);
         ReleaseObj(tapList);
         return description;
     }
 
     private static IntPtr CreateMutableDictionary()
     {
-        IntPtr dictionaryClass = objc_getClass("NSMutableDictionary");
+        IntPtr dictionaryClass = objc_getClass(NsMutableDictionaryClass);
         if (dictionaryClass == IntPtr.Zero)
             return IntPtr.Zero;
 
@@ -372,7 +402,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
 
     private static IntPtr CreateMutableArray()
     {
-        IntPtr arrayClass = objc_getClass("NSMutableArray");
+        IntPtr arrayClass = objc_getClass(NsMutableArrayClass);
         if (arrayClass == IntPtr.Zero)
             return IntPtr.Zero;
 
@@ -391,7 +421,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
 
     private static IntPtr CreateBoolNumber(bool value)
     {
-        IntPtr numberClass = objc_getClass("NSNumber");
+        IntPtr numberClass = objc_getClass(NsNumberClass);
         IntPtr number = MsgSend0(numberClass, SelAlloc);
         return MsgSendPtrByte(number, SelInitWithBool, (byte)(value ? 1 : 0));
     }
@@ -535,29 +565,29 @@ internal sealed unsafe class SystemAudioTap : IDisposable
     [DllImport(ObjectiveCLibrary)]
     private static extern IntPtr sel_registerName(string name);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern IntPtr MsgSend0(IntPtr receiver, IntPtr selector);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern IntPtr MsgSend1Ptr(IntPtr receiver, IntPtr selector, IntPtr arg);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern IntPtr MsgSendPtrByte(IntPtr receiver, IntPtr selector, byte arg);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern void MsgSendVoid0(IntPtr receiver, IntPtr selector);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern void MsgSendVoid1Ptr(IntPtr receiver, IntPtr selector, IntPtr arg);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern void MsgSendVoid2Ptr(
         IntPtr receiver,
         IntPtr selector,
         IntPtr arg1,
         IntPtr arg2);
 
-    [DllImport(ObjectiveCLibrary, EntryPoint = "objc_msgSend")]
+    [DllImport(ObjectiveCLibrary, EntryPoint = ObjCMsgSendEntryPoint)]
     private static extern void MsgSendVoidByte(IntPtr receiver, IntPtr selector, byte arg);
 
     [DllImport(CoreFoundationFramework)]
@@ -603,7 +633,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
     [DllImport(CoreAudioFramework)]
     private static extern int AudioDeviceStop(uint inDevice, IntPtr inProcID);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataUInt32(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -612,7 +642,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
         ref uint ioDataSize,
         out uint outData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataPointer(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,
@@ -621,7 +651,7 @@ internal sealed unsafe class SystemAudioTap : IDisposable
         ref uint ioDataSize,
         out IntPtr outData);
 
-    [DllImport(CoreAudioFramework, EntryPoint = "AudioObjectGetPropertyData")]
+    [DllImport(CoreAudioFramework, EntryPoint = AudioObjectGetPropertyDataEntryPoint)]
     private static extern int AudioObjectGetPropertyDataStruct(
         uint inObjectID,
         ref AudioObjectPropertyAddress inAddress,

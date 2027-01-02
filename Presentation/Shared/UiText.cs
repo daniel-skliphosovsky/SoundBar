@@ -1,15 +1,25 @@
+using SoundBar.Application.Library;
 using SoundBar.Domain.Playback;
 
 namespace SoundBar.Presentation.Shared;
 
 internal static class UiText
 {
+    private const string TrackGroupLabel = "track";
+    private const string AlbumGroupLabel = "album";
+    private const string PlayingInPrefix = "Playing in ";
+    private const string RatingSuffix = " \u2605";
+    private const string QuoteOpen = "\u201c";
+    private const string QuoteClose = "\u201d";
+    private const string QuoteMessageSeparator = " — ";
+
+    public const string MetadataSeparator = " · ";
+    public const string Ellipsis = "…";
     public const string AppName = "SoundBar";
     public const string EmptyTitle = "No track";
     public const string EmptySubtitle = "Open an audio file";
     public const string UnknownArtist = "Unknown artist";
     public const string OpenFile = "Open audio file";
-    public const string AddFiles = "Add audio files";
     public const string Quit = "Quit SoundBar";
     public const string Play = "Play";
     public const string Pause = "Pause";
@@ -28,7 +38,7 @@ internal static class UiText
     public const string Close = "Close";
     public const string Settings = "Settings";
     public const string AddFolder = "Add Folder";
-    public const string NewPlaylist = "New Playlist";
+    public const string NewPlaylist = LibraryService.DefaultPlaylistName;
     public const string AddToPlaylist = "Add to Playlist";
     public const string AddTracks = "Add Tracks";
     public const string Playlist = "Playlist";
@@ -48,7 +58,6 @@ internal static class UiText
     public const string ShowDuration = "Duration";
     public const string ShowFolder = "Folder name";
     public const string DisplaySectionTitle = "Display";
-    public const string DisplaySectionSubtitle = "Choose track details to show";
     public const string AppearanceSectionTitle = "Appearance";
     public const string WinterMode = "Winter mode";
     public const string ShortcutsTitle = "Shortcuts";
@@ -56,8 +65,8 @@ internal static class UiText
     public const string HotkeySettingsHint = "Click a shortcut and press keys. Esc cancels.";
     public const string FolderPanelTitle = "Choose Music Folder";
     public const string FolderPanelMessage = "Artist folders become artists, nested folders become albums, and audio files become tracks";
-    public const string FolderPanelPrompt = "Add Folder";
-    public const string NewPlaylistPromptTitle = "New Playlist";
+    public const string FolderPanelPrompt = AddFolder;
+    public const string NewPlaylistPromptTitle = NewPlaylist;
     public const string NewPlaylistPromptMessage = "Enter a name for the playlist";
     public const string RenamePlaylistPromptTitle = "Rename Playlist";
     public const string RenamePlaylistPromptMessage = "Enter a new name";
@@ -103,7 +112,7 @@ internal static class UiText
 
         return string.IsNullOrWhiteSpace(state.ApplicationName)
             ? SystemAudio
-            : $"Playing in {state.ApplicationName}";
+            : $"{PlayingInPrefix}{state.ApplicationName}";
     }
 
     public static string FormatExternalSubtitle(ExternalMediaState state)
@@ -117,49 +126,44 @@ internal static class UiText
     }
 
     public static string FormatExternalSourceLine(ExternalMediaState state) =>
-        $"{FormatExternalSource(state.ApplicationName)} · {ExternalPlayback}";
+        $"{FormatExternalSource(state.ApplicationName)}{MetadataSeparator}{ExternalPlayback}";
 
-    public static string FormatLocalSourceLine() => $"{AppName} · {LocalPlayback}";
+    public static string FormatLocalSourceLine() =>
+        $"{AppName}{MetadataSeparator}{LocalPlayback}";
 
     public static string FormatCollectionSubtitle(int trackCount, bool isScanning)
     {
-        string countText = trackCount switch
-        {
-            0 => NoTracks,
-            1 => "1 track",
-            _ => $"{trackCount} tracks"
-        };
-        return isScanning ? $"{countText} · {ScanningSuffix}" : countText;
+        string countText = FormatTrackCount(trackCount);
+        return isScanning ? $"{countText}{MetadataSeparator}{ScanningSuffix}" : countText;
     }
 
     public static string FormatFolderPlaylistSubtitle(int trackCount, int albumCount, bool isScanning)
     {
         string baseText = albumCount > 0
-            ? FormatDetailedCount(trackCount, albumCount, "album")
+            ? FormatDetailedCount(trackCount, albumCount, AlbumGroupLabel)
             : FormatTrackCount(trackCount);
-        return isScanning ? $"{baseText} · {ScanningSuffix}" : baseText;
+        return isScanning ? $"{baseText}{MetadataSeparator}{ScanningSuffix}" : baseText;
     }
 
     public static string FormatRatingChoice(int rating)
     {
         int clamped = Math.Clamp(rating, 0, 5);
-        return $"{clamped} \u2605";
+        return $"{clamped}{RatingSuffix}";
     }
 
     public static string FormatQueuePosition(int position) => $"[{position}]";
 
     public static string FormatDetailedCount(int trackCount, int groupCount, string groupLabel) =>
-        $"{FormatGroupCount(groupCount, groupLabel)} · {FormatTrackCount(trackCount)}";
+        $"{FormatGroupCount(groupCount, groupLabel)}{MetadataSeparator}{FormatTrackCount(trackCount)}";
 
-    public static string FormatTrackCount(int trackCount) => trackCount switch
-    {
-        0 => NoTracks,
-        1 => "1 track",
-        _ => $"{trackCount} tracks"
-    };
+    public static string FormatTrackCount(int trackCount) =>
+        trackCount == 0 ? NoTracks : FormatGroupCount(trackCount, TrackGroupLabel);
 
     public static string FormatGroupCount(int count, string label) =>
         count == 1 ? $"1 {label}" : $"{count} {label}s";
+
+    public static string FormatQuotedMessage(string subject, string message) =>
+        $"{QuoteOpen}{subject}{QuoteClose}{QuoteMessageSeparator}{message}";
 
     public static string DescribeError(PlaybackError error) => error switch
     {

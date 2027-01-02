@@ -2,7 +2,8 @@ namespace SoundBar.Presentation.Theming;
 
 internal sealed class WinterModeSettings
 {
-    private const string EnabledKey = "SoundBar.WinterMode";
+    private const string KeyPrefix = "SoundBar.";
+    private const string EnabledKey = KeyPrefix + nameof(IsEnabled);
 
     private readonly NSUserDefaults _defaults = NSUserDefaults.StandardUserDefaults;
 

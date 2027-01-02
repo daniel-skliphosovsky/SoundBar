@@ -1,3 +1,5 @@
+using SoundBar.Application.Models;
+
 namespace SoundBar.Presentation.Shared;
 
 internal enum HotkeyAction
@@ -12,6 +14,25 @@ internal readonly record struct HotkeyGesture(
     string KeyEquivalent)
 {
     private const ushort SpaceKeyCode = 49;
+    private const string CommandModifierLabel = "Cmd";
+    private const string ControlModifierLabel = "Ctrl";
+    private const string AlternateModifierLabel = "Alt";
+    private const string ShiftModifierLabel = "Shift";
+    private const string CommandModifier = "cmd";
+    private const string CommandModifierLong = "command";
+    private const string CommandModifierSymbol = "⌘";
+    private const string ControlModifier = "ctrl";
+    private const string ControlModifierLong = "control";
+    private const string ControlModifierSymbol = "⌃";
+    private const string AlternateModifier = "alt";
+    private const string AlternateModifierLong = "option";
+    private const string AlternateModifierShort = "opt";
+    private const string AlternateModifierSymbol = "⌥";
+    private const string ShiftModifier = "shift";
+    private const string ShiftModifierSymbol = "⇧";
+    private const string SpaceKeyName = "Space";
+    private const string SpaceKeyEquivalent = " ";
+    private const string HotkeySeparator = "+";
 
     private const NSEventModifierMask RelevantModifiers =
         NSEventModifierMask.ShiftKeyMask
@@ -36,15 +57,17 @@ internal readonly record struct HotkeyGesture(
         {
             List<string> parts = new();
             if ((Modifiers & NSEventModifierMask.CommandKeyMask) != 0)
-                parts.Add("Cmd");
+                parts.Add(CommandModifierLabel);
             if ((Modifiers & NSEventModifierMask.ControlKeyMask) != 0)
-                parts.Add("Ctrl");
+                parts.Add(ControlModifierLabel);
             if ((Modifiers & NSEventModifierMask.AlternateKeyMask) != 0)
-                parts.Add("Alt");
+                parts.Add(AlternateModifierLabel);
             if ((Modifiers & NSEventModifierMask.ShiftKeyMask) != 0)
-                parts.Add("Shift");
-            parts.Add(KeyEquivalent == " " ? "Space" : KeyEquivalent.ToUpperInvariant());
-            return string.Join("+", parts);
+                parts.Add(ShiftModifierLabel);
+            parts.Add(KeyEquivalent == SpaceKeyEquivalent
+                ? SpaceKeyName
+                : KeyEquivalent.ToUpperInvariant());
+            return string.Join(HotkeySeparator, parts);
         }
     }
 
@@ -95,10 +118,14 @@ internal readonly record struct HotkeyGesture(
     {
         modifier = text.ToLowerInvariant() switch
         {
-            "cmd" or "command" or "⌘" => NSEventModifierMask.CommandKeyMask,
-            "ctrl" or "control" or "⌃" => NSEventModifierMask.ControlKeyMask,
-            "alt" or "option" or "opt" or "⌥" => NSEventModifierMask.AlternateKeyMask,
-            "shift" or "⇧" => NSEventModifierMask.ShiftKeyMask,
+            CommandModifier or CommandModifierLong or CommandModifierSymbol =>
+                NSEventModifierMask.CommandKeyMask,
+            ControlModifier or ControlModifierLong or ControlModifierSymbol =>
+                NSEventModifierMask.ControlKeyMask,
+            AlternateModifier or AlternateModifierLong or AlternateModifierShort or AlternateModifierSymbol =>
+                NSEventModifierMask.AlternateKeyMask,
+            ShiftModifier or ShiftModifierSymbol =>
+                NSEventModifierMask.ShiftKeyMask,
             _ => 0
         };
         return modifier != 0;
@@ -112,10 +139,10 @@ internal readonly record struct HotkeyGesture(
         keyCode = 0;
         keyEquivalent = string.Empty;
 
-        if (string.Equals(text, "Space", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(text, SpaceKeyName, StringComparison.OrdinalIgnoreCase))
         {
             keyCode = SpaceKeyCode;
-            keyEquivalent = " ";
+            keyEquivalent = SpaceKeyEquivalent;
             return true;
         }
 
@@ -144,7 +171,7 @@ internal readonly record struct HotkeyGesture(
     {
         if (keyCode == SpaceKeyCode)
         {
-            keyEquivalent = " ";
+            keyEquivalent = SpaceKeyEquivalent;
             return true;
         }
 
@@ -173,9 +200,6 @@ internal readonly record struct HotkeyGesture(
 
 internal sealed class HotkeySettings
 {
-    public const string DefaultInsertIntoQueue = "Q";
-    public const string DefaultRemoveFromQueue = "W";
-
     private readonly Action<string, string>? _persist;
 
     public HotkeySettings(
@@ -184,13 +208,13 @@ internal sealed class HotkeySettings
         Action<string, string>? persist = null)
     {
         _persist = persist;
-        InsertIntoQueue = ParseOrDefault(insertIntoQueue, DefaultInsertIntoQueue);
-        RemoveFromQueue = ParseOrDefault(removeFromQueue, DefaultRemoveFromQueue);
+        InsertIntoQueue = ParseOrDefault(insertIntoQueue, HotkeyConfig.DefaultInsertIntoQueue);
+        RemoveFromQueue = ParseOrDefault(removeFromQueue, HotkeyConfig.DefaultRemoveFromQueue);
     }
 
     public static HotkeySettings Default { get; } = new(
-        DefaultInsertIntoQueue,
-        DefaultRemoveFromQueue);
+        HotkeyConfig.DefaultInsertIntoQueue,
+        HotkeyConfig.DefaultRemoveFromQueue);
 
     public event EventHandler? Changed;
 
