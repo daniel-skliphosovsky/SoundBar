@@ -9,6 +9,7 @@ internal sealed class LibraryListView : NSView
     private static readonly nfloat TopPadding = 4;
     private static readonly nfloat BottomPadding = 12;
     private static readonly nfloat SideInset = 4;
+    private static readonly nfloat RightSideInset = 14;
     private static readonly nfloat RowCornerRadius = 8;
     private static readonly nfloat ActionButtonSize = 24;
     private static readonly nfloat DurationWidth = 46;
@@ -320,7 +321,7 @@ internal sealed class LibraryListView : NSView
         CGRect itemRect = new(
             rowRect.X + SideInset,
             rowRect.Y + 1,
-            rowRect.Width - SideInset * 2,
+            rowRect.Width - SideInset - RightSideInset,
             rowRect.Height - 2);
         bool hovered = index == _hoveredIndex;
         bool selected = index == _selectedIndex;
@@ -516,7 +517,7 @@ internal sealed class LibraryListView : NSView
     private CGRect ActionRectFor(CGRect rowRect)
     {
         return new CGRect(
-            (rowRect.X + rowRect.Width) - SideInset - ActionButtonSize - 4,
+            (rowRect.X + rowRect.Width) - RightSideInset - ActionButtonSize - 4,
             rowRect.Y + (rowRect.Height - ActionButtonSize) / 2,
             ActionButtonSize,
             ActionButtonSize);
