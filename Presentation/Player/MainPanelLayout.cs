@@ -30,7 +30,7 @@ internal static class MainPanelLayout
     public const int PickerX = HorizontalMargin;
     public const int PickerHeight = 34;
     public const int PickerY = 341;
-    public const int PickerWidth = Width - HorizontalMargin * 2;
+    public const int PickerWidth = Width - HorizontalMargin * 2 - 12;
 
     public const int ListInset = 8;
     public const int ListY = 8;
@@ -39,7 +39,7 @@ internal static class MainPanelLayout
     public const int ExternalBarHeight = 124;
     public const int ExternalBarX = HorizontalMargin;
     public const int ExternalBarY = PickerY + PickerHeight + 6;
-    public const int ExternalBarWidth = Width - HorizontalMargin * 2 - 12;
+    public const int ExternalBarWidth = PickerWidth;
 
     public static CGSize Size => new(Width, Height);
 }
