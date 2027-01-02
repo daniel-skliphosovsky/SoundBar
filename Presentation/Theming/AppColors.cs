@@ -4,13 +4,13 @@ public static class AppColors
 {
     private static readonly NSColor NormalNotchBackground = NSColor.Black;
     private static readonly NSColor NormalSurface = White(0.07f);
-    private static readonly NSColor WinterSurface = Color(25, 50, 76);
+    private static readonly NSColor WinterSurface = Color(145, 205, 250, 0.09f);
     private static readonly NSColor NormalSurfaceHover = White(0.13f);
-    private static readonly NSColor WinterSurfaceHover = Color(38, 75, 110);
+    private static readonly NSColor WinterSurfaceHover = Color(145, 205, 250, 0.16f);
     private static readonly NSColor NormalSurfacePressed = White(0.04f);
-    private static readonly NSColor WinterSurfacePressed = Color(18, 38, 60);
+    private static readonly NSColor WinterSurfacePressed = Color(110, 175, 230, 0.13f);
     private static readonly NSColor NormalSurfaceDisabled = White(0.04f);
-    private static readonly NSColor WinterSurfaceDisabled = Color(20, 35, 50);
+    private static readonly NSColor WinterSurfaceDisabled = Color(145, 205, 250, 0.035f);
     private static readonly NSColor NormalBorder = White(0.09f);
     private static readonly NSColor WinterBorder = Color(80, 140, 190, 0.35f);
     private static readonly NSColor NormalBorderStrong = White(0.16f);
@@ -30,15 +30,15 @@ public static class AppColors
     private static readonly NSColor NormalArtworkBackdropBottom = Color(34, 34, 37);
     private static readonly NSColor WinterArtworkBackdropBottom = Color(18, 38, 58);
     private static readonly NSColor NormalTrack = White(0.14f);
-    private static readonly NSColor WinterTrack = Color(42, 78, 112);
+    private static readonly NSColor WinterTrack = Color(145, 205, 250, 0.18f);
     private static readonly NSColor NormalTrackDisabled = White(0.07f);
-    private static readonly NSColor WinterTrackDisabled = Color(28, 48, 68);
+    private static readonly NSColor WinterTrackDisabled = Color(145, 205, 250, 0.07f);
     private static readonly NSColor NormalKnob = Color(245, 245, 247);
     private static readonly NSColor WinterKnob = Color(205, 238, 255);
     private static readonly NSColor NormalHoverBackground = White(0.09f);
-    private static readonly NSColor WinterHoverBackground = Color(60, 120, 170, 0.16f);
+    private static readonly NSColor WinterHoverBackground = Color(145, 205, 250, 0.10f);
     private static readonly NSColor NormalPressedBackground = White(0.05f);
-    private static readonly NSColor WinterPressedBackground = Color(50, 100, 145, 0.12f);
+    private static readonly NSColor WinterPressedBackground = Color(145, 205, 250, 0.07f);
 
     public static bool WinterMode { get; set; }
 
@@ -72,6 +72,8 @@ public static class AppColors
     public static NSColor PressedBackground => WinterMode ? WinterPressedBackground : NormalPressedBackground;
 
     public static readonly NSColor Snow = Color(222, 240, 255);
+    public static readonly NSColor WinterPanelTop = Color(135, 200, 248, 0.34f);
+    public static readonly NSColor WinterPanelBottom = Color(52, 118, 180, 0.34f);
 
     public static NSColor Color(byte red, byte green, byte blue) =>
         Color(red, green, blue, 1f);

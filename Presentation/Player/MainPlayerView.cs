@@ -10,6 +10,7 @@ namespace SoundBar.Presentation.Player;
 internal sealed class MainPlayerView : NSView
 {
     private readonly NSVisualEffectView _glassEffect;
+    private readonly WinterTintView _winterTint;
     private readonly PlayerButton _quitButton;
     private readonly PlayerButton _openButton;
     private readonly PlayerButton _libraryButton;
@@ -132,10 +133,16 @@ internal sealed class MainPlayerView : NSView
         _nowPlayingBar.RepeatRequested += () => ExternalRepeatRequested?.Invoke();
         _nowPlayingBar.StopRequested += () => ExternalStopRequested?.Invoke();
 
+        _winterTint = new WinterTintView(CGRect.Empty)
+        {
+            Hidden = !winterMode.IsEnabled
+        };
+
         _snowOverlay = new PopoverSnowView(CGRect.Empty);
         _snowOverlay.SetEnabled(winterMode.IsEnabled);
 
         AddSubview(_glassEffect);
+        AddSubview(_winterTint);
         AddSubview(_nowPlayingBar);
         AddSubview(_openButton);
         AddSubview(_libraryButton);
@@ -235,6 +242,7 @@ internal sealed class MainPlayerView : NSView
 
     public void ApplyWinterMode(bool enabled)
     {
+        _winterTint.Hidden = !enabled;
         _snowOverlay.SetEnabled(enabled);
         ApplyTheme();
     }
@@ -267,6 +275,7 @@ internal sealed class MainPlayerView : NSView
         base.Layout();
 
         _glassEffect.Frame = Bounds;
+        _winterTint.Frame = Bounds;
 
         nfloat headerCenterY = Bounds.Height - MainPanelLayout.HeaderTopOffset;
         _openButton.Frame = new CGRect(
