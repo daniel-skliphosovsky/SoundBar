@@ -10,17 +10,17 @@ internal sealed class NowPlayingBar : NSView
 {
     private static readonly nfloat PanelRadius = 12;
     private static readonly nfloat SidePadding = 12;
-    private static readonly nfloat SourceTop = 99;
+    private static readonly nfloat SourceTop = 105;
     private static readonly nfloat SourceHeight = 12;
-    private static readonly nfloat TitleTop = 79;
+    private static readonly nfloat TitleTop = 84;
     private static readonly nfloat TitleHeight = 17;
-    private static readonly nfloat SubtitleTop = 62;
+    private static readonly nfloat SubtitleTop = 67;
     private static readonly nfloat SubtitleHeight = 14;
-    private static readonly nfloat SeekY = 38;
+    private static readonly nfloat SeekY = 41;
     private static readonly nfloat SeekHeight = 16;
     private static readonly nfloat TimeWidth = 32;
     private static readonly nfloat SeekGap = 4;
-    private static readonly nfloat ControlsY = 6;
+    private static readonly nfloat ControlsY = 8;
     private static readonly nfloat SmallControlSize = 24;
     private static readonly nfloat PlayButtonSize = 30;
     private static readonly nfloat MoreButtonSize = 22;

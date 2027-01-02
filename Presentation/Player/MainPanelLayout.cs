@@ -36,9 +36,9 @@ internal static class MainPanelLayout
     public const int ListY = 8;
     public const int ListHeight = 332;
 
-    public const int ExternalBarHeight = 118;
+    public const int ExternalBarHeight = 124;
     public const int ExternalBarX = HorizontalMargin + 6;
-    public const int ExternalBarY = PickerY + PickerHeight + 12;
+    public const int ExternalBarY = PickerY + PickerHeight + 6;
     public const int ExternalBarWidth = Width - ExternalBarX * 2;
 
     public static CGSize Size => new(Width, Height);
