@@ -12,5 +12,11 @@
   <true/>
   <key>NSAudioCaptureUsageDescription</key>
   <string>SoundBar listens to system audio output so visual effects stay synchronized with audio playing in other apps.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>SoundBar reads music files from your Desktop folder to build your local library.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>SoundBar reads music files from your Documents folder to build your local library.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>SoundBar reads music files from your Downloads folder to build your local library.</string>
 </dict>
 </plist>

@@ -15,4 +15,10 @@
     <BundleResource Include="Resources\MenuBarIcon.png" />
     <BundleResource Include="Resources\MediaRemote\**\*" />
   </ItemGroup>
+  <!-- Keep macOS privacy grants across rebuilds; ad-hoc signatures otherwise pin TCC to each build's cdhash. -->
+  <Target Name="SetStableDesignatedRequirement"
+          AfterTargets="_CodesignAppBundle"
+          Condition="Exists('$(AppBundleDir)')">
+    <Exec Command="codesign --force --sign - -r '=designated =&gt; identifier &quot;com.soundbar.app&quot;' &quot;$(AppBundleDir)&quot;" />
+  </Target>
 </Project>
