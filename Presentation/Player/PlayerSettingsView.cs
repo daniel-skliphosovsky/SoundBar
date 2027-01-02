@@ -8,26 +8,36 @@ namespace SoundBar.Presentation.Player;
 internal sealed class PlayerSettingsView : NSView
 {
     private const ushort EscapeKeyCode = 53;
+    private static readonly nfloat PanelRadius = 14;
+    private static readonly nfloat SectionCornerRadius = 10;
+    private static readonly nfloat SectionInset = 10;
     private static readonly nfloat SidePadding = 16;
-    private static readonly nfloat PanelRadius = 12;
-    private static readonly nfloat RowCornerRadius = 6;
+    private static readonly nfloat RowCornerRadius = 7;
     private static readonly nfloat TitleTop = 12;
     private static readonly nfloat TitleHeight = 18;
-    private static readonly nfloat DisplayLabelTop = 40;
-    private static readonly nfloat LabelHeight = 14;
-    private static readonly nfloat DisplayRowTop = 58;
+    private static readonly nfloat SectionLabelHeight = 13;
+    private static readonly nfloat DisplayLabelTop = 38;
+    private static readonly nfloat DisplayCardTop = 56;
+    private static readonly nfloat DisplayCardHeight = 118;
+    private static readonly nfloat DisplayRowTop = 60;
     private static readonly nfloat DisplayRowHeight = 27;
-    private static readonly nfloat DisplayRowSpacing = 2;
+    private static readonly nfloat DisplayRowSpacing = 1;
     private static readonly nfloat AppearanceLabelTop = 184;
-    private static readonly nfloat WinterRowTop = 202;
+    private static readonly nfloat AppearanceCardTop = 204;
+    private static readonly nfloat AppearanceCardHeight = 36;
+    private static readonly nfloat WinterRowTop = 208;
     private static readonly nfloat WinterRowHeight = 28;
-    private static readonly nfloat QueueLabelTop = 242;
-    private static readonly nfloat HotkeyRowTop = 260;
+    private static readonly nfloat QueueLabelTop = 250;
+    private static readonly nfloat QueueCardTop = 270;
+    private static readonly nfloat QueueCardHeight = 76;
+    private static readonly nfloat HotkeyRowTop = 274;
     private static readonly nfloat HotkeyRowHeight = 32;
     private static readonly nfloat HotkeyRowSpacing = 4;
-    private static readonly nfloat HintTop = 338;
+    private static readonly nfloat HintTop = 352;
     private static readonly nfloat HintHeight = 12;
-    private static readonly nfloat CheckboxSize = 14;
+    private static readonly nfloat SwitchWidth = 32;
+    private static readonly nfloat SwitchHeight = 18;
+    private static readonly nfloat SwitchKnobSize = 14;
     private static readonly nfloat KeyBadgeWidth = 112;
     private static readonly nfloat KeyBadgeHeight = 24;
     private static readonly nfloat KeyBadgeRadius = 6;
@@ -54,6 +64,15 @@ internal sealed class PlayerSettingsView : NSView
             (UiText.ShowDuration, () => displaySettings.ShowDuration, displaySettings.SetShowDuration),
             (UiText.ShowFolder, () => displaySettings.ShowFolder, displaySettings.SetShowFolder)
         };
+
+        WantsLayer = true;
+        if (Layer is not null)
+        {
+            Layer.ShadowColor = NSColor.Black.CGColor;
+            Layer.ShadowOpacity = 0.5f;
+            Layer.ShadowRadius = 14;
+            Layer.ShadowOffset = new CGSize(0, -4);
+        }
     }
 
     public event Action? CloseRequested;
@@ -65,6 +84,12 @@ internal sealed class PlayerSettingsView : NSView
         _capturingAction = null;
         _hoveredIndex = -1;
         NeedsDisplay = true;
+    }
+
+    public override void SetFrameSize(CGSize newSize)
+    {
+        base.SetFrameSize(newSize);
+        UpdateShadowPath();
     }
 
     public override void UpdateTrackingAreas()
@@ -174,11 +199,18 @@ internal sealed class PlayerSettingsView : NSView
     public override void DrawRect(CGRect dirtyRect)
     {
         CGRect panelRect = new(1, 1, Bounds.Width - 2, Bounds.Height - 2);
+        NSColor panelFill = AppColors.WinterMode
+            ? AppColors.Color(12, 29, 46, 0.97f)
+            : AppColors.Color(26, 26, 30, 0.97f);
         LibraryDraw.DrawRoundedRect(
             panelRect,
             PanelRadius,
-            AppColors.WinterMode ? AppColors.Color(12, 29, 46) : AppColors.Color(24, 24, 27),
+            panelFill,
             AppColors.BorderStrong);
+
+        DrawSectionCard(CardRect(DisplayCardTop, DisplayCardHeight));
+        DrawSectionCard(CardRect(AppearanceCardTop, AppearanceCardHeight));
+        DrawSectionCard(CardRect(QueueCardTop, QueueCardHeight));
 
         LibraryDraw.DrawText(
             UiText.Settings,
@@ -187,17 +219,17 @@ internal sealed class PlayerSettingsView : NSView
             AppColors.TextPrimary);
         LibraryDraw.DrawText(
             UiText.DisplaySectionTitle,
-            RectFromTop(DisplayLabelTop, LabelHeight, SidePadding + 2),
+            RectFromTop(DisplayLabelTop, SectionLabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
             UiText.AppearanceSectionTitle,
-            RectFromTop(AppearanceLabelTop, LabelHeight, SidePadding + 2),
+            RectFromTop(AppearanceLabelTop, SectionLabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
             UiText.QueueShortcutsTitle,
-            RectFromTop(QueueLabelTop, LabelHeight, SidePadding + 2),
+            RectFromTop(QueueLabelTop, SectionLabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
@@ -215,7 +247,7 @@ internal sealed class PlayerSettingsView : NSView
     {
         for (int index = 0; index < _displayOptions.Length; index++)
         {
-            DrawCheckboxRow(
+            DrawToggleRow(
                 DisplayRowRect(index),
                 _displayOptions[index].Title,
                 _displayOptions[index].IsChecked(),
@@ -225,14 +257,26 @@ internal sealed class PlayerSettingsView : NSView
 
     private void DrawWinterOption()
     {
-        DrawCheckboxRow(
+        DrawToggleRow(
             WinterRowRect,
             UiText.WinterMode,
             _winterMode.IsEnabled,
             _hoveredIndex == _displayOptions.Length);
     }
 
-    private static void DrawCheckboxRow(
+    private static void DrawSectionCard(CGRect rect)
+    {
+        NSColor fill = AppColors.WinterMode
+            ? AppColors.Color(145, 205, 250, 0.055f)
+            : AppColors.White(0.045f);
+        LibraryDraw.DrawRoundedRect(
+            rect,
+            SectionCornerRadius,
+            fill,
+            AppColors.Border);
+    }
+
+    private static void DrawToggleRow(
         CGRect rowRect,
         string title,
         bool isChecked,
@@ -246,42 +290,52 @@ internal sealed class PlayerSettingsView : NSView
                 AppColors.HoverBackground);
         }
 
-        CGRect checkboxRect = new(
-            rowRect.X + 10,
-            rowRect.Y + (rowRect.Height - CheckboxSize) / 2,
-            CheckboxSize,
-            CheckboxSize);
-        if (isChecked)
-        {
-            LibraryDraw.DrawRoundedRect(
-                checkboxRect,
-                4,
-                AppColors.Highlight,
-                AppColors.Highlight);
-            LibraryDraw.DrawSymbol(
-                AppSymbols.Checkmark,
-                checkboxRect,
-                9,
-                AppColors.DarkGlyph);
-        }
-        else
-        {
-            LibraryDraw.DrawRoundedRect(
-                checkboxRect,
-                4,
-                AppColors.White(0.04f),
-                hovered ? AppColors.BorderStrong : AppColors.Border);
-        }
+        CGRect switchRect = new(
+            rowRect.X + rowRect.Width - 10 - SwitchWidth,
+            rowRect.Y + (rowRect.Height - SwitchHeight) / 2,
+            SwitchWidth,
+            SwitchHeight);
 
         LibraryDraw.DrawText(
             title,
             new CGRect(
-                rowRect.X + 34,
+                rowRect.X + 10,
                 rowRect.Y,
-                rowRect.Width - 44,
+                rowRect.Width - 20 - SwitchWidth - 8,
                 rowRect.Height),
             AppFonts.SettingsItem,
             isChecked || hovered ? AppColors.TextPrimary : AppColors.TextSecondary);
+
+        DrawSwitch(switchRect, isChecked, hovered);
+    }
+
+    private static void DrawSwitch(CGRect trackRect, bool isChecked, bool hovered)
+    {
+        NSColor trackFill = isChecked
+            ? AppColors.Highlight
+            : hovered
+                ? AppColors.White(0.16f)
+                : AppColors.White(0.1f);
+        LibraryDraw.DrawRoundedRect(
+            trackRect,
+            SwitchHeight / 2,
+            trackFill,
+            isChecked ? null : AppColors.Border);
+
+        nfloat knobX = isChecked
+            ? trackRect.X + trackRect.Width - SwitchKnobSize - 2
+            : trackRect.X + 2;
+        CGRect knobRect = new(
+            knobX,
+            trackRect.Y + (trackRect.Height - SwitchKnobSize) / 2,
+            SwitchKnobSize,
+            SwitchKnobSize);
+        NSColor knobFill = isChecked
+            ? AppColors.DarkGlyph
+            : hovered
+                ? AppColors.TextPrimary
+                : AppColors.TextSecondary;
+        LibraryDraw.DrawCircle(knobRect, knobFill);
     }
 
     private void DrawHotkeyShortcuts()
@@ -341,6 +395,13 @@ internal sealed class PlayerSettingsView : NSView
         }
     }
 
+    private CGRect CardRect(nfloat top, nfloat height) =>
+        new(
+            SectionInset,
+            Bounds.Height - top - height,
+            Bounds.Width - SectionInset * 2,
+            height);
+
     private CGRect DisplayRowRect(int index)
     {
         nfloat top = DisplayRowTop + index * (DisplayRowHeight + DisplayRowSpacing);
@@ -380,6 +441,19 @@ internal sealed class PlayerSettingsView : NSView
         }
 
         return -1;
+    }
+
+    private void UpdateShadowPath()
+    {
+        if (Layer is null || Bounds.Width <= 0 || Bounds.Height <= 0)
+            return;
+
+        CGPath path = new();
+        path.AddRoundedRect(
+            new CGRect(1, 1, Bounds.Width - 2, Bounds.Height - 2),
+            PanelRadius,
+            PanelRadius);
+        Layer.ShadowPath = path;
     }
 
     private static HotkeyAction ActionForRow(int index) =>
