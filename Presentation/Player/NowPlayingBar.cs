@@ -158,6 +158,7 @@ internal sealed class NowPlayingBar : NSView
             display.HasTrack ? display.DurationText : string.Empty);
 
         bool hasDuration = display.HasTrack && state.Track?.Duration > TimeSpan.Zero;
+        SetTimelineVisible(display.HasTrack);
         _seekBar.IsEnabled = hasDuration;
         _seekBar.Progress = display.Progress;
         _volumeBar.IsEnabled = true;
@@ -184,6 +185,7 @@ internal sealed class NowPlayingBar : NSView
         LabelFactory.SetText(_subtitleLabel, UiText.FormatExternalSubtitle(state));
 
         bool hasDuration = state.Duration > TimeSpan.Zero;
+        SetTimelineVisible(state.IsActive);
         LabelFactory.SetText(
             _elapsedLabel,
             hasDuration ? UiText.FormatTime(state.Position) : string.Empty);
@@ -218,6 +220,16 @@ internal sealed class NowPlayingBar : NSView
 
         _moreButton.Hidden = !visible;
         NeedsLayout = true;
+    }
+
+    private void SetTimelineVisible(bool visible)
+    {
+        if (_seekBar.Hidden == !visible)
+            return;
+
+        _seekBar.Hidden = !visible;
+        _elapsedLabel.Hidden = !visible;
+        _durationLabel.Hidden = !visible;
     }
 
     public override void Layout()

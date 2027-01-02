@@ -106,6 +106,9 @@ internal sealed class NotchContentView : NSView
     {
         PlayerDisplayState display = PlayerDisplayStateFactory.CreateNotch(state);
         _trackInfoView.Apply(display.Title, display.Subtitle);
+        _seekBar.Hidden = !display.HasTrack;
+        _elapsedLabel.Hidden = !display.HasTrack;
+        _durationLabel.Hidden = !display.HasTrack;
         _seekBar.IsEnabled = display.IsActive;
         _seekBar.Progress = display.Progress;
         LabelFactory.SetText(_elapsedLabel, display.HasTrack ? display.ElapsedText : string.Empty);
