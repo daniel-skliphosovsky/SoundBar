@@ -34,7 +34,7 @@ internal static class MainPanelLayout
 
     public const int ListInset = 8;
     public const int ListY = 8;
-    public const int ListHeight = 328;
+    public const int ListHeight = 332;
 
     public const int ExternalBarHeight = 124;
     public const int ExternalBarX = HorizontalMargin;
