@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using SoundBar.Domain.Library;
 using SoundBar.Domain.Playback;
 using SoundBar.Presentation.Library;
@@ -10,12 +9,6 @@ namespace SoundBar.Presentation.Player;
 [Register(nameof(MainPlayerView))]
 internal sealed class MainPlayerView : NSView
 {
-    private static readonly TimeSpan SettingsShowDuration = TimeSpan.FromMilliseconds(220);
-    private static readonly TimeSpan SettingsHideDuration = TimeSpan.FromMilliseconds(140);
-    private const double SettingsSlideDistance = 12;
-    private const double SettingsEasingPower = 3;
-    private const float SettingsBackdropOpacity = 0.42f;
-
     private readonly NSVisualEffectView _glassEffect;
     private readonly PlayerButton _quitButton;
     private readonly PlayerButton _openButton;
@@ -25,19 +18,12 @@ internal sealed class MainPlayerView : NSView
     private readonly PlaylistPickerView _pickerView;
     private readonly LibraryListView _listView;
     private readonly PlayerSettingsView _settingsView;
+    private readonly NSPopover _settingsPopover;
     private readonly NowPlayingBar _nowPlayingBar;
     private readonly PopoverSnowView _snowOverlay;
     private readonly LibraryDisplaySettings _displaySettings;
     private readonly HotkeySettings _hotkeys;
     private NSObject? _settingsDismissMonitor;
-    private NSTimer? _settingsRevealTimer;
-    private CGRect _settingsFrame;
-    private long _settingsRevealStartedAt;
-    private double _settingsRevealDurationSeconds;
-    private double _settingsRevealStart;
-    private double _settingsRevealTarget;
-    private double _settingsReveal;
-    private bool _settingsOpen;
 
     private LibraryState _libraryState = LibraryState.Empty;
     private PlaybackState _playbackState = PlaybackState.Empty;
@@ -118,11 +104,21 @@ internal sealed class MainPlayerView : NSView
         _listView.ContextMenuRequested += OnContextMenuRequested;
         _listView.ShortcutRequested += OnShortcutRequested;
 
-        _settingsView = new PlayerSettingsView(displaySettings, winterMode, hotkeys)
-        {
-            Hidden = true
-        };
+        _settingsView = new PlayerSettingsView(displaySettings, winterMode, hotkeys);
         _settingsView.CloseRequested += OnSettingsCloseRequested;
+
+        NSViewController settingsController = new();
+        settingsController.View = _settingsView;
+        settingsController.PreferredContentSize = _settingsView.Bounds.Size;
+
+        _settingsPopover = new NSPopover
+        {
+            ContentViewController = settingsController,
+            ContentSize = _settingsView.Bounds.Size,
+            Behavior = NSPopoverBehavior.ApplicationDefined,
+            Animates = true,
+            Appearance = NSAppearance.GetAppearance(NSAppearance.NameDarkAqua)
+        };
 
         _nowPlayingBar = new NowPlayingBar(CGRect.Empty);
         _nowPlayingBar.TogglePlayPauseRequested += () => NowPlayingTogglePlayPauseRequested?.Invoke();
@@ -148,10 +144,8 @@ internal sealed class MainPlayerView : NSView
         AddSubview(_quitButton);
         AddSubview(_pickerView);
         AddSubview(_listView);
-        AddSubview(_settingsView);
         AddSubview(_snowOverlay);
 
-        ApplySettingsReveal(0);
         InstallSettingsDismissMonitor();
         ApplyNowPlayingState();
         UpdateOrderButton(_playbackState);
@@ -247,15 +241,16 @@ internal sealed class MainPlayerView : NSView
 
     public void FocusContent() => _listView.FocusSelection();
 
+    public bool IsSettingsWindow(NSWindow? window) =>
+        window is not null
+        && _settingsPopover.Shown
+        && ReferenceEquals(_settingsView.Window, window);
+
     public void CloseSettings()
     {
-        StopSettingsAnimation();
-        _settingsOpen = false;
-        _settingsReveal = 0;
-        _settingsRevealStart = 0;
-        _settingsRevealTarget = 0;
-        ApplySettingsReveal(0);
-        _settingsView.Hidden = true;
+        if (_settingsPopover.Shown)
+            _settingsPopover.Close();
+
         _settingsView.ResetCapture();
     }
 
@@ -314,12 +309,6 @@ internal sealed class MainPlayerView : NSView
             MainPanelLayout.ListY,
             MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
             MainPanelLayout.ListHeight);
-        _settingsFrame = new CGRect(
-            MainPanelLayout.ListInset,
-            MainPanelLayout.ListY,
-            MainPanelLayout.Width - MainPanelLayout.ListInset * 2,
-            MainPanelLayout.PickerY + MainPanelLayout.PickerHeight - MainPanelLayout.ListY);
-        ApplySettingsReveal(_settingsReveal);
         _snowOverlay.Frame = Bounds;
     }
 
@@ -329,13 +318,15 @@ internal sealed class MainPlayerView : NSView
     {
         if (disposing)
         {
-            StopSettingsAnimation();
-
             if (_settingsDismissMonitor is not null)
             {
                 NSEvent.RemoveMonitor(_settingsDismissMonitor);
                 _settingsDismissMonitor = null;
             }
+
+            _settingsView.CloseRequested -= OnSettingsCloseRequested;
+            _settingsPopover.Close();
+            _settingsPopover.Dispose();
         }
 
         base.Dispose(disposing);
@@ -351,111 +342,25 @@ internal sealed class MainPlayerView : NSView
 
     private void OnSettingsPressed()
     {
-        if (_settingsOpen)
+        if (_settingsPopover.Shown)
         {
-            DismissSettings();
+            CloseSettings();
             FocusContent();
             return;
         }
 
-        _settingsOpen = true;
         _settingsView.ResetCapture();
-        _settingsView.Hidden = false;
-        _settingsRevealTarget = 1;
-        if (_settingsReveal <= 0.001)
-        {
-            _settingsReveal = 0;
-            ApplySettingsReveal(0);
-        }
-
-        AnimateSettingsReveal(1, SettingsShowDuration);
-        Window?.MakeFirstResponder(_settingsView);
+        NSApplication.SharedApplication.Activate();
+        _settingsPopover.Show(_settingsButton.Bounds, _settingsButton, NSRectEdge.MinYEdge);
+        _settingsView.Window?.MakeKeyAndOrderFront(null);
+        _settingsView.Window?.MakeFirstResponder(_settingsView);
     }
 
     private void OnSettingsCloseRequested()
     {
-        DismissSettings();
+        CloseSettings();
+        Window?.MakeKeyAndOrderFront(null);
         FocusContent();
-    }
-
-    private void DismissSettings()
-    {
-        if (!_settingsOpen)
-            return;
-
-        _settingsOpen = false;
-        AnimateSettingsReveal(0, SettingsHideDuration);
-    }
-
-    private void AnimateSettingsReveal(double target, TimeSpan duration)
-    {
-        StopSettingsAnimation();
-
-        _settingsRevealStart = _settingsReveal;
-        _settingsRevealTarget = target;
-        double distance = Math.Abs(target - _settingsReveal);
-        if (distance < 0.001)
-        {
-            ApplySettingsReveal(target);
-            _settingsView.Hidden = target <= 0;
-            return;
-        }
-
-        _settingsRevealDurationSeconds = duration.TotalSeconds * Math.Max(0.35, distance);
-        _settingsRevealStartedAt = Stopwatch.GetTimestamp();
-        _settingsRevealTimer = CommonModeTimer.Create(
-            TimeSpan.FromSeconds(1.0 / 60.0),
-            _ => OnSettingsRevealTick());
-    }
-
-    private void OnSettingsRevealTick()
-    {
-        double elapsedSeconds = (Stopwatch.GetTimestamp() - _settingsRevealStartedAt)
-            / (double)Stopwatch.Frequency;
-        double linearProgress = Math.Clamp(elapsedSeconds / _settingsRevealDurationSeconds, 0, 1);
-        double easedProgress = 1 - Math.Pow(1 - linearProgress, SettingsEasingPower);
-        double current = _settingsRevealStart
-            + (_settingsRevealTarget - _settingsRevealStart) * easedProgress;
-
-        ApplySettingsReveal(current);
-
-        if (linearProgress >= 1)
-        {
-            StopSettingsAnimation();
-            ApplySettingsReveal(_settingsRevealTarget);
-            if (_settingsRevealTarget <= 0)
-                _settingsView.Hidden = true;
-        }
-    }
-
-    private void ApplySettingsReveal(double value)
-    {
-        _settingsReveal = Math.Clamp(value, 0, 1);
-        nfloat reveal = (nfloat)_settingsReveal;
-        _settingsView.AlphaValue = reveal;
-
-        if (_settingsFrame.Width > 0 && _settingsFrame.Height > 0)
-        {
-            _settingsView.Frame = new CGRect(
-                _settingsFrame.X,
-                _settingsFrame.Y + (nfloat)((1 - _settingsReveal) * SettingsSlideDistance),
-                _settingsFrame.Width,
-                _settingsFrame.Height);
-        }
-
-        nfloat backdropOpacity = 1 - (1 - SettingsBackdropOpacity) * reveal;
-        _listView.AlphaValue = backdropOpacity;
-        _pickerView.AlphaValue = backdropOpacity;
-    }
-
-    private void StopSettingsAnimation()
-    {
-        if (_settingsRevealTimer is null)
-            return;
-
-        _settingsRevealTimer.Invalidate();
-        _settingsRevealTimer.Dispose();
-        _settingsRevealTimer = null;
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
@@ -515,14 +420,20 @@ internal sealed class MainPlayerView : NSView
 
     private NSEvent OnLocalMouseDown(NSEvent theEvent)
     {
-        if (!_settingsOpen || Window is null || theEvent.Window != Window)
+        if (!_settingsPopover.Shown)
             return theEvent;
 
-        CGPoint point = ConvertPointFromView(theEvent.LocationInWindow, null);
-        if (_settingsFrame.Contains(point) || _settingsButton.Frame.Contains(point))
+        if (IsSettingsWindow(theEvent.Window))
             return theEvent;
 
-        DismissSettings();
+        if (Window is not null && ReferenceEquals(theEvent.Window, Window))
+        {
+            CGPoint point = ConvertPointFromView(theEvent.LocationInWindow, null);
+            if (_settingsButton.Frame.Contains(point))
+                return theEvent;
+        }
+
+        CloseSettings();
         return theEvent;
     }
 

@@ -8,32 +8,31 @@ namespace SoundBar.Presentation.Player;
 internal sealed class PlayerSettingsView : NSView
 {
     private const ushort EscapeKeyCode = 53;
-    private static readonly nfloat PanelRadius = 14;
     private static readonly nfloat SectionCornerRadius = 10;
-    private static readonly nfloat SectionInset = 10;
+    private static readonly nfloat SectionInset = 12;
     private static readonly nfloat SidePadding = 16;
     private static readonly nfloat RowCornerRadius = 7;
-    private static readonly nfloat TitleTop = 12;
+    private static readonly nfloat TitleTop = 14;
     private static readonly nfloat TitleHeight = 18;
     private static readonly nfloat SectionLabelHeight = 13;
-    private static readonly nfloat DisplayLabelTop = 38;
-    private static readonly nfloat DisplayCardTop = 56;
+    private static readonly nfloat DisplayLabelTop = 40;
+    private static readonly nfloat DisplayCardTop = 58;
     private static readonly nfloat DisplayCardHeight = 118;
-    private static readonly nfloat DisplayRowTop = 60;
+    private static readonly nfloat DisplayRowTop = 62;
     private static readonly nfloat DisplayRowHeight = 27;
     private static readonly nfloat DisplayRowSpacing = 1;
-    private static readonly nfloat AppearanceLabelTop = 184;
-    private static readonly nfloat AppearanceCardTop = 204;
+    private static readonly nfloat AppearanceLabelTop = 186;
+    private static readonly nfloat AppearanceCardTop = 206;
     private static readonly nfloat AppearanceCardHeight = 36;
-    private static readonly nfloat WinterRowTop = 208;
+    private static readonly nfloat WinterRowTop = 210;
     private static readonly nfloat WinterRowHeight = 28;
-    private static readonly nfloat QueueLabelTop = 250;
-    private static readonly nfloat QueueCardTop = 270;
+    private static readonly nfloat QueueLabelTop = 252;
+    private static readonly nfloat QueueCardTop = 272;
     private static readonly nfloat QueueCardHeight = 76;
-    private static readonly nfloat HotkeyRowTop = 274;
+    private static readonly nfloat HotkeyRowTop = 276;
     private static readonly nfloat HotkeyRowHeight = 32;
     private static readonly nfloat HotkeyRowSpacing = 4;
-    private static readonly nfloat HintTop = 352;
+    private static readonly nfloat HintTop = 354;
     private static readonly nfloat HintHeight = 12;
     private static readonly nfloat SwitchWidth = 32;
     private static readonly nfloat SwitchHeight = 18;
@@ -41,6 +40,8 @@ internal sealed class PlayerSettingsView : NSView
     private static readonly nfloat KeyBadgeWidth = 112;
     private static readonly nfloat KeyBadgeHeight = 24;
     private static readonly nfloat KeyBadgeRadius = 6;
+
+    public static readonly CGSize PreferredSize = new(312, 372);
 
     private readonly HotkeySettings _hotkeys;
     private readonly WinterModeSettings _winterMode;
@@ -53,7 +54,7 @@ internal sealed class PlayerSettingsView : NSView
         LibraryDisplaySettings displaySettings,
         WinterModeSettings winterMode,
         HotkeySettings hotkeys)
-        : base(CGRect.Empty)
+        : base(new CGRect(CGPoint.Empty, PreferredSize))
     {
         _winterMode = winterMode;
         _hotkeys = hotkeys;
@@ -64,15 +65,6 @@ internal sealed class PlayerSettingsView : NSView
             (UiText.ShowDuration, () => displaySettings.ShowDuration, displaySettings.SetShowDuration),
             (UiText.ShowFolder, () => displaySettings.ShowFolder, displaySettings.SetShowFolder)
         };
-
-        WantsLayer = true;
-        if (Layer is not null)
-        {
-            Layer.ShadowColor = NSColor.Black.CGColor;
-            Layer.ShadowOpacity = 0.5f;
-            Layer.ShadowRadius = 14;
-            Layer.ShadowOffset = new CGSize(0, -4);
-        }
     }
 
     public event Action? CloseRequested;
@@ -84,12 +76,6 @@ internal sealed class PlayerSettingsView : NSView
         _capturingAction = null;
         _hoveredIndex = -1;
         NeedsDisplay = true;
-    }
-
-    public override void SetFrameSize(CGSize newSize)
-    {
-        base.SetFrameSize(newSize);
-        UpdateShadowPath();
     }
 
     public override void UpdateTrackingAreas()
@@ -198,16 +184,6 @@ internal sealed class PlayerSettingsView : NSView
 
     public override void DrawRect(CGRect dirtyRect)
     {
-        CGRect panelRect = new(1, 1, Bounds.Width - 2, Bounds.Height - 2);
-        NSColor panelFill = AppColors.WinterMode
-            ? AppColors.Color(12, 29, 46, 0.97f)
-            : AppColors.Color(26, 26, 30, 0.97f);
-        LibraryDraw.DrawRoundedRect(
-            panelRect,
-            PanelRadius,
-            panelFill,
-            AppColors.BorderStrong);
-
         DrawSectionCard(CardRect(DisplayCardTop, DisplayCardHeight));
         DrawSectionCard(CardRect(AppearanceCardTop, AppearanceCardHeight));
         DrawSectionCard(CardRect(QueueCardTop, QueueCardHeight));
@@ -441,19 +417,6 @@ internal sealed class PlayerSettingsView : NSView
         }
 
         return -1;
-    }
-
-    private void UpdateShadowPath()
-    {
-        if (Layer is null || Bounds.Width <= 0 || Bounds.Height <= 0)
-            return;
-
-        CGPath path = new();
-        path.AddRoundedRect(
-            new CGRect(1, 1, Bounds.Width - 2, Bounds.Height - 2),
-            PanelRadius,
-            PanelRadius);
-        Layer.ShadowPath = path;
     }
 
     private static HotkeyAction ActionForRow(int index) =>
