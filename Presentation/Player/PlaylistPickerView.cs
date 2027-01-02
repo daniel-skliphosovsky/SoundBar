@@ -9,7 +9,7 @@ internal sealed class PlaylistPickerView : NSView
 {
     private static readonly nfloat CornerRadius = 8;
     private static readonly nfloat SidePadding = 10;
-    private static readonly nfloat ChevronSize = 9;
+    private static readonly nfloat ChevronSize = 12;
 
     private string _title = UiText.AllTracks;
     private NSTrackingArea? _trackingArea;

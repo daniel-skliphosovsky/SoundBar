@@ -14,7 +14,7 @@ internal static class AppSymbols
     public const string Close = "xmark";
     public const string Back = "chevron.left";
     public const string Forward = "chevron.right";
-    public const string ChevronDown = "chevron.down";
+    public const string ChevronDown = "chevron.down.circle.fill";
     public const string Edit = "pencil";
     public const string Trash = "trash";
     public const string Minus = "minus";

@@ -39,6 +39,12 @@ public static class AppColors
     private static readonly NSColor WinterHoverBackground = Color(145, 205, 250, 0.07f);
     private static readonly NSColor NormalPressedBackground = White(0.05f);
     private static readonly NSColor WinterPressedBackground = Color(145, 205, 250, 0.05f);
+    private static readonly NSColor NormalScrollbarTrack = White(0.06f);
+    private static readonly NSColor WinterScrollbarTrack = Color(145, 205, 250, 0.08f);
+    private static readonly NSColor NormalScrollbarThumb = White(0.28f);
+    private static readonly NSColor WinterScrollbarThumb = Color(180, 225, 255, 0.38f);
+    private static readonly NSColor NormalScrollbarThumbHover = White(0.46f);
+    private static readonly NSColor WinterScrollbarThumbHover = Color(205, 235, 255, 0.62f);
 
     public static bool WinterMode { get; set; }
 
@@ -70,6 +76,9 @@ public static class AppColors
     public static NSColor Knob => WinterMode ? WinterKnob : NormalKnob;
     public static NSColor HoverBackground => WinterMode ? WinterHoverBackground : NormalHoverBackground;
     public static NSColor PressedBackground => WinterMode ? WinterPressedBackground : NormalPressedBackground;
+    public static NSColor ScrollbarTrack => WinterMode ? WinterScrollbarTrack : NormalScrollbarTrack;
+    public static NSColor ScrollbarThumb => WinterMode ? WinterScrollbarThumb : NormalScrollbarThumb;
+    public static NSColor ScrollbarThumbHover => WinterMode ? WinterScrollbarThumbHover : NormalScrollbarThumbHover;
 
     public static readonly NSColor Snow = Color(222, 240, 255);
     public static readonly NSColor WinterPanelTop = Color(145, 205, 250, 0.055f);
