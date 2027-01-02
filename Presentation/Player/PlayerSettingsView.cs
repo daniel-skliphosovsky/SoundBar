@@ -204,7 +204,7 @@ internal sealed class PlayerSettingsView : NSView
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);
         LibraryDraw.DrawText(
-            UiText.QueueShortcutsTitle,
+            UiText.ShortcutsTitle,
             RectFromTop(QueueLabelTop, SectionLabelHeight, SidePadding + 2),
             AppFonts.SettingsSubtitle,
             AppColors.TextSecondary);

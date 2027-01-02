@@ -51,7 +51,7 @@ internal static class UiText
     public const string DisplaySectionSubtitle = "Choose track details to show";
     public const string AppearanceSectionTitle = "Appearance";
     public const string WinterMode = "Winter mode";
-    public const string QueueShortcutsTitle = "Queue shortcuts";
+    public const string ShortcutsTitle = "Shortcuts";
     public const string HotkeyCapturePrompt = "Press keys…";
     public const string HotkeySettingsHint = "Click a shortcut and press keys. Esc cancels.";
     public const string FolderPanelTitle = "Choose Music Folder";
