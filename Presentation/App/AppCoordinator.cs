@@ -94,7 +94,6 @@ internal sealed class AppCoordinator : IDisposable
 
         ApplyLibraryState();
         ApplyState();
-        _ = _libraryService.InitializeAsync();
         _positionTimer = CommonModeTimer.Create(
             PositionRefreshInterval,
             _ => OnPositionTick());

@@ -202,14 +202,6 @@ internal sealed class LibraryWindowController : IDisposable
             return;
         }
 
-        FolderSource? existing = _libraryService.State.Folders.FirstOrDefault(folder =>
-            string.Equals(folder.Path, fullPath, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            _view.SelectCollection(new LibraryCollection(LibraryCollectionKind.Folder, existing.Id));
-            return;
-        }
-
         _ = AddFolderAsync(fullPath);
     }
 

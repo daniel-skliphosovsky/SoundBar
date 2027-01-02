@@ -16,7 +16,6 @@ public sealed class LibraryService
     private readonly Dictionary<string, IReadOnlyList<LibraryTrack>> _folderTracks = new();
     private readonly Dictionary<string, LibraryTrack> _externalTracks = new(StringComparer.Ordinal);
     private int _activeScans;
-    private bool _initialized;
 
     public LibraryService(ILibraryStore store, IFolderScanner scanner)
     {
@@ -29,7 +28,47 @@ public sealed class LibraryService
         _ratings = NormalizeRatings(document.Ratings);
 
         foreach (FolderSource folder in _folders)
-            _folderTracks[folder.Id] = Array.Empty<LibraryTrack>();
+        {
+            if (document.FolderTracks is not null
+                && document.FolderTracks.TryGetValue(folder.Id, out IReadOnlyList<LibraryTrack>? cached)
+                && cached is not null)
+            {
+                _folderTracks[folder.Id] = cached
+                    .Where(track => track is not null)
+                    .ToArray();
+            }
+            else
+            {
+                _folderTracks[folder.Id] = Array.Empty<LibraryTrack>();
+            }
+        }
+
+        if (document.ExternalTracks is not null)
+        {
+            foreach (LibraryTrack track in document.ExternalTracks)
+            {
+                if (track is not null && !string.IsNullOrWhiteSpace(track.FilePath))
+                    _externalTracks[track.FilePath] = track;
+            }
+        }
+
+        // Keep saved custom playlist entries visible until the user re-adds them or plays them.
+        foreach (string path in _playlists.SelectMany(playlist => playlist.TrackPaths))
+        {
+            if (_externalTracks.ContainsKey(path) || ContainsLibraryTrackLocked(path))
+                continue;
+
+            string title = Path.GetFileNameWithoutExtension(path);
+            if (string.IsNullOrWhiteSpace(title))
+                title = path;
+
+            _externalTracks[path] = new LibraryTrack(
+                path,
+                title,
+                null,
+                null,
+                TimeSpan.Zero);
+        }
     }
 
     public event EventHandler? StateChanged;
@@ -41,76 +80,6 @@ public sealed class LibraryService
             lock (_sync)
                 return CreateStateLocked();
         }
-    }
-
-    public async Task InitializeAsync()
-    {
-        FolderSource[] folders;
-        string[] externalPaths;
-        lock (_sync)
-        {
-            if (_initialized)
-                return;
-
-            _initialized = true;
-            folders = _folders.ToArray();
-            externalPaths = CollectExternalPlaylistPathsLocked();
-            if (folders.Length > 0 || externalPaths.Length > 0)
-                _activeScans++;
-        }
-
-        if (folders.Length == 0 && externalPaths.Length == 0)
-            return;
-
-        NotifyStateChanged();
-
-        foreach (FolderSource folder in folders)
-        {
-            IReadOnlyList<LibraryTrack> tracks = await _scanner
-                .ScanAsync(folder.Path)
-                .ConfigureAwait(false);
-            lock (_sync)
-            {
-                if (_folders.Any(existing => existing.Id == folder.Id))
-                    _folderTracks[folder.Id] = tracks;
-            }
-        }
-
-        string[] missingExternalPaths;
-        lock (_sync)
-        {
-            missingExternalPaths = externalPaths
-                .Where(path => !ContainsLibraryTrackLocked(path))
-                .Distinct(StringComparer.Ordinal)
-                .ToArray();
-        }
-
-        foreach (string path in missingExternalPaths)
-        {
-            LibraryTrack? track = null;
-            try
-            {
-                track = await _scanner.ScanFileAsync(path).ConfigureAwait(false);
-            }
-            catch
-            {
-            }
-
-            if (track is null)
-                continue;
-
-            lock (_sync)
-            {
-                if (!ContainsLibraryTrackLocked(path))
-                    _externalTracks[path] = track;
-            }
-        }
-
-        lock (_sync)
-        {
-            _activeScans = Math.Max(0, _activeScans - 1);
-        }
-        NotifyStateChanged();
     }
 
     public async Task<bool> AddFileToPlaylistAsync(string playlistId, string filePath)
@@ -196,17 +165,18 @@ public sealed class LibraryService
         FolderSource source;
         lock (_sync)
         {
-            if (_folders.Any(folder =>
-                    string.Equals(folder.Path, normalizedPath, StringComparison.OrdinalIgnoreCase)))
+            source = _folders.FirstOrDefault(folder =>
+                string.Equals(folder.Path, normalizedPath, StringComparison.OrdinalIgnoreCase))
+                ?? new FolderSource(Guid.NewGuid().ToString("N"), normalizedPath);
+
+            if (_folderTracks.ContainsKey(source.Id) is false)
             {
-                return false;
+                _folders = _folders.Append(source).ToArray();
+                _folderTracks[source.Id] = Array.Empty<LibraryTrack>();
+                SaveLocked();
             }
 
-            source = new FolderSource(Guid.NewGuid().ToString("N"), normalizedPath);
-            _folders = _folders.Append(source).ToArray();
-            _folderTracks[source.Id] = Array.Empty<LibraryTrack>();
             _activeScans++;
-            SaveLocked();
         }
         NotifyStateChanged();
 
@@ -217,9 +187,17 @@ public sealed class LibraryService
         lock (_sync)
         {
             if (_folders.Any(folder => folder.Id == source.Id))
+            {
                 _folderTracks[source.Id] = tracks;
+                foreach (LibraryTrack track in tracks)
+                {
+                    if (_externalTracks.ContainsKey(track.FilePath))
+                        _externalTracks[track.FilePath] = track;
+                }
+            }
 
             _activeScans = Math.Max(0, _activeScans - 1);
+            SaveLocked();
         }
         NotifyStateChanged();
         return true;
@@ -490,13 +468,6 @@ public sealed class LibraryService
             .SelectMany(tracks => tracks)
             .Any(track => string.Equals(track.FilePath, trackPath, StringComparison.Ordinal));
 
-    private string[] CollectExternalPlaylistPathsLocked() =>
-        _playlists
-            .SelectMany(playlist => playlist.TrackPaths)
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
-
     private int IndexOfPlaylistLocked(string playlistId)
     {
         for (int index = 0; index < _playlists.Count; index++)
@@ -514,7 +485,12 @@ public sealed class LibraryService
             Version: 1,
             Folders: _folders.ToArray(),
             Playlists: _playlists.ToArray(),
-            Ratings: new Dictionary<string, int>(_ratings, StringComparer.Ordinal)));
+            Ratings: new Dictionary<string, int>(_ratings, StringComparer.Ordinal),
+            FolderTracks: _folderTracks.ToDictionary(
+                pair => pair.Key,
+                pair => (IReadOnlyList<LibraryTrack>)pair.Value.ToArray(),
+                StringComparer.Ordinal),
+            ExternalTracks: _externalTracks.Values.ToArray()));
     }
 
     private LibraryState CreateStateLocked()

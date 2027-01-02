@@ -37,7 +37,9 @@ public sealed class JsonLibraryStore : ILibraryStore
                     document.Version <= 0 ? 1 : document.Version,
                     document.Folders ?? Array.Empty<FolderSource>(),
                     document.Playlists ?? Array.Empty<CustomPlaylist>(),
-                    document.Ratings ?? new Dictionary<string, int>());
+                    document.Ratings ?? new Dictionary<string, int>(),
+                    document.FolderTracks,
+                    document.ExternalTracks);
             }
             catch
             {

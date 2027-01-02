@@ -4,7 +4,9 @@ public sealed record LibraryDocument(
     int Version,
     IReadOnlyList<FolderSource> Folders,
     IReadOnlyList<CustomPlaylist> Playlists,
-    IReadOnlyDictionary<string, int>? Ratings = null)
+    IReadOnlyDictionary<string, int>? Ratings = null,
+    IReadOnlyDictionary<string, IReadOnlyList<LibraryTrack>>? FolderTracks = null,
+    IReadOnlyList<LibraryTrack>? ExternalTracks = null)
 {
     public static LibraryDocument Empty { get; } = new(
         1,
