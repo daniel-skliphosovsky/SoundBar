@@ -106,7 +106,7 @@ internal static class LibraryPlaylistCatalog
             new LibraryPlaylistEntry(
                 UiText.AllTracks,
                 LibraryCollection.AllTracks,
-                state.Tracks.Count,
+                ResolveAllTracks(state).Count,
                 IsFolder: false)
         };
 
@@ -157,7 +157,7 @@ internal static class LibraryPlaylistCatalog
         switch (collection.Kind)
         {
             case LibraryCollectionKind.AllTracks:
-                return state.Tracks
+                return ResolveAllTracks(state)
                     .OrderBy(LibraryTrackGrouping.ArtistOf, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(LibraryTrackGrouping.AlbumOf, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(track => track.Title, StringComparer.OrdinalIgnoreCase)
@@ -206,6 +206,21 @@ internal static class LibraryPlaylistCatalog
         }
 
         return best?.DisplayName;
+    }
+
+    private static IReadOnlyList<LibraryTrack> ResolveAllTracks(LibraryState state)
+    {
+        Dictionary<string, LibraryTrack> tracksByPath = new(StringComparer.Ordinal);
+        foreach (LibraryTrack track in state.Tracks)
+            tracksByPath.TryAdd(track.FilePath, track);
+
+        foreach (CustomPlaylist playlist in state.Playlists)
+        {
+            foreach (LibraryTrack track in ResolveCustomPlaylistTracks(state, playlist))
+                tracksByPath.TryAdd(track.FilePath, track);
+        }
+
+        return tracksByPath.Values.ToArray();
     }
 
     private static IReadOnlyList<LibraryTrack> ResolveCustomPlaylistTracks(
