@@ -9,7 +9,7 @@ internal sealed class PlaylistPickerView : NSView
 {
     private static readonly nfloat CornerRadius = 8;
     private static readonly nfloat SidePadding = 10;
-    private static readonly nfloat ChevronSize = 9;
+    private static readonly nfloat ChevronSize = 12;
 
     private string _title = UiText.AllTracks;
     private NSTrackingArea? _trackingArea;
@@ -78,15 +78,17 @@ internal sealed class PlaylistPickerView : NSView
 
     public override void DrawRect(CGRect dirtyRect)
     {
-        if (_hovered || _pressed)
-        {
-            CGRect rect = new(0.5f, 0.5f, Bounds.Width - 1, Bounds.Height - 1);
-            LibraryDraw.DrawRoundedRect(
-                rect,
-                CornerRadius,
-                _pressed ? AppColors.SurfacePressed : AppColors.SurfaceHover,
-                _pressed ? null : AppColors.Border);
-        }
+        CGRect rect = new(0.5f, 0.5f, Bounds.Width - 1, Bounds.Height - 1);
+        NSColor fill = _pressed
+            ? AppColors.SurfacePressed
+            : _hovered
+                ? AppColors.SurfaceHover
+                : AppColors.Surface;
+        LibraryDraw.DrawRoundedRect(
+            rect,
+            CornerRadius,
+            fill,
+            _hovered ? AppColors.BorderStrong : AppColors.Border);
 
         nfloat chevronArea = SidePadding + ChevronSize + 8;
         LibraryDraw.DrawText(

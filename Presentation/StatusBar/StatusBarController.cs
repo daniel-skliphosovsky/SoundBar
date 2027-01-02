@@ -8,19 +8,24 @@ namespace SoundBar.Presentation.StatusBar;
 internal sealed class StatusBarController : NSObject
 {
     private const int MenuBarIconSize = 18;
+    private const ushort EscapeKeyCode = 53;
     private static readonly NSEventMask DismissEventMask =
         NSEventMask.LeftMouseDown | NSEventMask.RightMouseDown | NSEventMask.OtherMouseDown;
 
+    private readonly MainPlayerView _contentView;
     private readonly NSStatusItem _statusItem;
     private readonly NSPopover _popover;
     private NSImage? _menuBarIcon;
     private NSObject? _globalMouseMonitor;
     private NSObject? _localMouseMonitor;
+    private NSObject? _localKeyMonitor;
     private NSObject? _resignObserver;
+    private NSObject? _popoverCloseObserver;
     private bool _disposed;
 
     public StatusBarController(MainPlayerView contentView)
     {
+        _contentView = contentView;
         _statusItem = NSStatusBar.SystemStatusBar.CreateStatusItem(NSStatusItemLength.Square);
         ConfigureStatusItem();
 
@@ -31,7 +36,7 @@ internal sealed class StatusBarController : NSObject
         _popover = new NSPopover();
         _popover.ContentViewController = viewController;
         _popover.ContentSize = contentView.Bounds.Size;
-        _popover.Behavior = NSPopoverBehavior.Transient;
+        _popover.Behavior = NSPopoverBehavior.ApplicationDefined;
         _popover.Animates = true;
         _popover.Appearance = NSAppearance.GetAppearance(NSAppearance.NameDarkAqua);
 
@@ -64,7 +69,11 @@ internal sealed class StatusBarController : NSObject
 
     public void ClosePopover()
     {
-        if (!_disposed && _popover.Shown)
+        if (_disposed)
+            return;
+
+        _contentView.CloseSettings();
+        if (_popover.Shown)
             _popover.Close();
     }
 
@@ -74,6 +83,7 @@ internal sealed class StatusBarController : NSObject
         {
             _disposed = true;
             RemoveDismissMonitors();
+            _contentView.CloseSettings();
             _popover.Close();
             _popover.Dispose();
             _statusItem.Visible = false;
@@ -89,7 +99,7 @@ internal sealed class StatusBarController : NSObject
     private void OnStatusItemPressed()
     {
         if (_popover.Shown)
-            _popover.Close();
+            ClosePopover();
         else
             ShowPopover();
     }
@@ -102,9 +112,19 @@ internal sealed class StatusBarController : NSObject
         _localMouseMonitor = NSEvent.AddLocalMonitorForEventsMatchingMask(
             DismissEventMask,
             OnLocalMouseDown);
+        _localKeyMonitor = NSEvent.AddLocalMonitorForEventsMatchingMask(
+            NSEventMask.KeyDown,
+            OnLocalKeyDown);
         _resignObserver = NSNotificationCenter.DefaultCenter.AddObserver(
             NSApplication.DidResignActiveNotification,
             _ => ClosePopoverOnMainThread());
+        _popoverCloseObserver = NSNotificationCenter.DefaultCenter.AddObserver(
+            NSPopover.DidCloseNotification,
+            notification =>
+            {
+                if (!_disposed && ReferenceEquals(notification.Object, _popover))
+                    _contentView.CloseSettings();
+            });
     }
 
     private void RemoveDismissMonitors()
@@ -121,10 +141,22 @@ internal sealed class StatusBarController : NSObject
             _localMouseMonitor = null;
         }
 
+        if (_localKeyMonitor is not null)
+        {
+            NSEvent.RemoveMonitor(_localKeyMonitor);
+            _localKeyMonitor = null;
+        }
+
         if (_resignObserver is not null)
         {
             NSNotificationCenter.DefaultCenter.RemoveObserver(_resignObserver);
             _resignObserver = null;
+        }
+
+        if (_popoverCloseObserver is not null)
+        {
+            NSNotificationCenter.DefaultCenter.RemoveObserver(_popoverCloseObserver);
+            _popoverCloseObserver = null;
         }
     }
 
@@ -134,8 +166,25 @@ internal sealed class StatusBarController : NSObject
         {
             NSWindow? popoverWindow = _popover.ContentViewController?.View?.Window;
             NSWindow? statusButtonWindow = _statusItem.Button?.Window;
-            if (theEvent.Window != popoverWindow && theEvent.Window != statusButtonWindow)
+            if (theEvent.Window != popoverWindow
+                && theEvent.Window != statusButtonWindow
+                && !_contentView.IsSettingsWindow(theEvent.Window))
+            {
                 ClosePopover();
+            }
+        }
+
+        return theEvent;
+    }
+
+    private NSEvent OnLocalKeyDown(NSEvent theEvent)
+    {
+        if (!_disposed
+            && _popover.Shown
+            && theEvent.KeyCode == EscapeKeyCode
+            && !_contentView.IsSettingsWindow(theEvent.Window))
+        {
+            ClosePopover();
         }
 
         return theEvent;

@@ -1,3 +1,5 @@
+using SoundBar.Application.Models;
+
 namespace SoundBar.Presentation.Shared;
 
 internal enum HotkeyAction
@@ -11,15 +13,80 @@ internal readonly record struct HotkeyGesture(
     NSEventModifierMask Modifiers,
     string KeyEquivalent)
 {
+    private const ushort SpaceKeyCode = 49;
+    private const string CommandModifierLabel = "Cmd";
+    private const string ControlModifierLabel = "Ctrl";
+    private const string AlternateModifierLabel = "Alt";
+    private const string ShiftModifierLabel = "Shift";
+    private const string CommandModifier = "cmd";
+    private const string CommandModifierLong = "command";
+    private const string CommandModifierSymbol = "⌘";
+    private const string ControlModifier = "ctrl";
+    private const string ControlModifierLong = "control";
+    private const string ControlModifierSymbol = "⌃";
+    private const string AlternateModifier = "alt";
+    private const string AlternateModifierLong = "option";
+    private const string AlternateModifierShort = "opt";
+    private const string AlternateModifierSymbol = "⌥";
+    private const string ShiftModifier = "shift";
+    private const string ShiftModifierSymbol = "⇧";
+    private const string SpaceKeyName = "Space";
+    private const string SpaceKeyEquivalent = " ";
+    private const string HotkeySeparator = "+";
+
     private const NSEventModifierMask RelevantModifiers =
         NSEventModifierMask.ShiftKeyMask
         | NSEventModifierMask.ControlKeyMask
         | NSEventModifierMask.AlternateKeyMask
         | NSEventModifierMask.CommandKeyMask;
 
+    private static readonly ushort[] LetterKeyCodes =
+    {
+        0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
+        45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6
+    };
+
+    private static readonly ushort[] DigitKeyCodes =
+    {
+        29, 18, 19, 20, 21, 23, 22, 26, 28, 25
+    };
+
+    public string Text
+    {
+        get
+        {
+            List<string> parts = new();
+            if ((Modifiers & NSEventModifierMask.CommandKeyMask) != 0)
+                parts.Add(CommandModifierLabel);
+            if ((Modifiers & NSEventModifierMask.ControlKeyMask) != 0)
+                parts.Add(ControlModifierLabel);
+            if ((Modifiers & NSEventModifierMask.AlternateKeyMask) != 0)
+                parts.Add(AlternateModifierLabel);
+            if ((Modifiers & NSEventModifierMask.ShiftKeyMask) != 0)
+                parts.Add(ShiftModifierLabel);
+            parts.Add(KeyEquivalent == SpaceKeyEquivalent
+                ? SpaceKeyName
+                : KeyEquivalent.ToUpperInvariant());
+            return string.Join(HotkeySeparator, parts);
+        }
+    }
+
     public bool Matches(ushort keyCode, NSEventModifierMask modifierFlags) =>
         KeyCode == keyCode
         && (modifierFlags & RelevantModifiers) == Modifiers;
+
+    public static bool TryFromEvent(NSEvent theEvent, out HotkeyGesture gesture)
+    {
+        gesture = default;
+        if (!TryGetKeyEquivalent(theEvent.KeyCode, out string keyEquivalent))
+            return false;
+
+        gesture = new HotkeyGesture(
+            theEvent.KeyCode,
+            theEvent.ModifierFlags & RelevantModifiers,
+            keyEquivalent);
+        return true;
+    }
 
     public static bool TryParse(string? text, out HotkeyGesture gesture)
     {
@@ -51,10 +118,14 @@ internal readonly record struct HotkeyGesture(
     {
         modifier = text.ToLowerInvariant() switch
         {
-            "cmd" or "command" or "⌘" => NSEventModifierMask.CommandKeyMask,
-            "ctrl" or "control" or "⌃" => NSEventModifierMask.ControlKeyMask,
-            "alt" or "option" or "opt" or "⌥" => NSEventModifierMask.AlternateKeyMask,
-            "shift" or "⇧" => NSEventModifierMask.ShiftKeyMask,
+            CommandModifier or CommandModifierLong or CommandModifierSymbol =>
+                NSEventModifierMask.CommandKeyMask,
+            ControlModifier or ControlModifierLong or ControlModifierSymbol =>
+                NSEventModifierMask.ControlKeyMask,
+            AlternateModifier or AlternateModifierLong or AlternateModifierShort or AlternateModifierSymbol =>
+                NSEventModifierMask.AlternateKeyMask,
+            ShiftModifier or ShiftModifierSymbol =>
+                NSEventModifierMask.ShiftKeyMask,
             _ => 0
         };
         return modifier != 0;
@@ -68,10 +139,10 @@ internal readonly record struct HotkeyGesture(
         keyCode = 0;
         keyEquivalent = string.Empty;
 
-        if (string.Equals(text, "Space", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(text, SpaceKeyName, StringComparison.OrdinalIgnoreCase))
         {
-            keyCode = 49;
-            keyEquivalent = " ";
+            keyCode = SpaceKeyCode;
+            keyEquivalent = SpaceKeyEquivalent;
             return true;
         }
 
@@ -96,36 +167,60 @@ internal readonly record struct HotkeyGesture(
         return false;
     }
 
-    private static readonly ushort[] LetterKeyCodes =
+    private static bool TryGetKeyEquivalent(ushort keyCode, out string keyEquivalent)
     {
-        0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46,
-        45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6
-    };
+        if (keyCode == SpaceKeyCode)
+        {
+            keyEquivalent = SpaceKeyEquivalent;
+            return true;
+        }
 
-    private static readonly ushort[] DigitKeyCodes =
-    {
-        29, 18, 19, 20, 21, 23, 22, 26, 28, 25
-    };
+        for (int index = 0; index < LetterKeyCodes.Length; index++)
+        {
+            if (LetterKeyCodes[index] == keyCode)
+            {
+                keyEquivalent = ((char)('a' + index)).ToString();
+                return true;
+            }
+        }
+
+        for (int index = 0; index < DigitKeyCodes.Length; index++)
+        {
+            if (DigitKeyCodes[index] == keyCode)
+            {
+                keyEquivalent = ((char)('0' + index)).ToString();
+                return true;
+            }
+        }
+
+        keyEquivalent = string.Empty;
+        return false;
+    }
 }
 
 internal sealed class HotkeySettings
 {
-    public const string DefaultInsertIntoQueue = "Q";
-    public const string DefaultRemoveFromQueue = "W";
+    private readonly Action<string, string>? _persist;
 
-    public HotkeySettings(string? insertIntoQueue, string? removeFromQueue)
+    public HotkeySettings(
+        string? insertIntoQueue,
+        string? removeFromQueue,
+        Action<string, string>? persist = null)
     {
-        InsertIntoQueue = ParseOrDefault(insertIntoQueue, DefaultInsertIntoQueue);
-        RemoveFromQueue = ParseOrDefault(removeFromQueue, DefaultRemoveFromQueue);
+        _persist = persist;
+        InsertIntoQueue = ParseOrDefault(insertIntoQueue, HotkeyConfig.DefaultInsertIntoQueue);
+        RemoveFromQueue = ParseOrDefault(removeFromQueue, HotkeyConfig.DefaultRemoveFromQueue);
     }
 
     public static HotkeySettings Default { get; } = new(
-        DefaultInsertIntoQueue,
-        DefaultRemoveFromQueue);
+        HotkeyConfig.DefaultInsertIntoQueue,
+        HotkeyConfig.DefaultRemoveFromQueue);
 
-    public HotkeyGesture InsertIntoQueue { get; }
+    public event EventHandler? Changed;
 
-    public HotkeyGesture RemoveFromQueue { get; }
+    public HotkeyGesture InsertIntoQueue { get; private set; }
+
+    public HotkeyGesture RemoveFromQueue { get; private set; }
 
     public HotkeyAction? Resolve(ushort keyCode, NSEventModifierMask modifierFlags)
     {
@@ -134,6 +229,36 @@ internal sealed class HotkeySettings
         if (RemoveFromQueue.Matches(keyCode, modifierFlags))
             return HotkeyAction.RemoveFromQueue;
         return null;
+    }
+
+    public void Rebind(HotkeyAction action, HotkeyGesture gesture)
+    {
+        switch (action)
+        {
+            case HotkeyAction.InsertIntoQueue:
+                if (InsertIntoQueue == gesture)
+                    return;
+
+                if (RemoveFromQueue == gesture)
+                    RemoveFromQueue = InsertIntoQueue;
+                InsertIntoQueue = gesture;
+                break;
+
+            case HotkeyAction.RemoveFromQueue:
+                if (RemoveFromQueue == gesture)
+                    return;
+
+                if (InsertIntoQueue == gesture)
+                    InsertIntoQueue = RemoveFromQueue;
+                RemoveFromQueue = gesture;
+                break;
+
+            default:
+                return;
+        }
+
+        _persist?.Invoke(InsertIntoQueue.Text, RemoveFromQueue.Text);
+        Changed?.Invoke(this, EventArgs.Empty);
     }
 
     private static HotkeyGesture ParseOrDefault(string? text, string defaultText)

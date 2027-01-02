@@ -95,50 +95,6 @@ public sealed class PlaybackController : IDisposable
         await LoadCurrentTrackAsync(version).ConfigureAwait(false);
     }
 
-    public Task AddFilesAsync(IReadOnlyList<string> filePaths)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        Track[] incoming = BuildFallbackTracks(filePaths);
-        if (incoming.Length == 0)
-            return Task.CompletedTask;
-
-        bool shouldOpenPlaylist;
-        bool notify = false;
-
-        lock (_sync)
-        {
-            if (_disposed)
-                return Task.CompletedTask;
-
-            shouldOpenPlaylist = _playlist.Count == 0;
-            if (!shouldOpenPlaylist)
-            {
-                HashSet<string> existingPaths = new(
-                    _playlist.Select(track => track.FilePath),
-                    StringComparer.Ordinal);
-                Track[] appended = incoming
-                    .Where(track => existingPaths.Add(track.FilePath))
-                    .ToArray();
-
-                if (appended.Length > 0)
-                {
-                    _playlist = _playlist.Concat(appended).ToArray();
-                    _state = _state with { Playlist = _playlist, PlaylistIndex = _playlistIndex };
-                    notify = true;
-                }
-            }
-        }
-
-        if (shouldOpenPlaylist)
-            return OpenFilesAsync(filePaths);
-
-        if (notify)
-            NotifyStateChanged();
-
-        return Task.CompletedTask;
-    }
-
     public Task EnqueueTrackAsync(Track track)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -255,33 +211,6 @@ public sealed class PlaybackController : IDisposable
 
         if (notify)
             NotifyStateChanged();
-    }
-
-    public async Task PlayAtIndexAsync(int index)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-
-        int version;
-        lock (_sync)
-        {
-            if (_disposed || index < 0 || index >= _playlist.Count)
-                return;
-
-            if (_order == PlaybackOrder.Shuffle
-                && _playlistIndex >= 0
-                && _playlistIndex < _playlist.Count
-                && _playlistIndex != index)
-            {
-                _shuffleHistory.Push(_playlistIndex);
-            }
-
-            RemoveFromShuffleBagLocked(index);
-            _playlistIndex = index;
-            version = BeginLoadLocked(_playlist[index], index);
-        }
-        NotifyStateChanged();
-
-        await LoadCurrentTrackAsync(version).ConfigureAwait(false);
     }
 
     public Task PlayNextAsync() => AdvanceNextAsync(requireCompleted: false);

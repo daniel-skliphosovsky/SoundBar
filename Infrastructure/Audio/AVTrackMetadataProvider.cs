@@ -46,24 +46,14 @@ public sealed class AVTrackMetadataProvider : ITrackMetadataProvider
 
                 await item.LoadValuesTaskAsync(ValueKeys).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-                switch (commonKey)
-                {
-                    case var key when key == TitleKey:
-                        title ??= Normalize(item.StringValue);
-                        break;
-
-                    case var key when key == ArtistKey:
-                        artist ??= Normalize(item.StringValue);
-                        break;
-
-                    case var key when key == AlbumKey:
-                        album ??= Normalize(item.StringValue);
-                        break;
-
-                    case var key when key == ArtworkKey:
-                        artwork ??= item.DataValue?.ToArray();
-                        break;
-                }
+                if (commonKey == TitleKey)
+                    title ??= Normalize(item.StringValue);
+                else if (commonKey == ArtistKey)
+                    artist ??= Normalize(item.StringValue);
+                else if (commonKey == AlbumKey)
+                    album ??= Normalize(item.StringValue);
+                else if (commonKey == ArtworkKey)
+                    artwork ??= item.DataValue?.ToArray();
             }
 
             return new TrackMetadata(title, artist, album, artwork);

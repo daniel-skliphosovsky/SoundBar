@@ -24,11 +24,13 @@ public sealed record PlaybackState(
 
     public bool CanGoPrevious { get; init; }
 
+    public bool CanGoNext { get; init; }
+
     public bool IsPlaying => Status == PlaybackStatus.Playing;
 
     public bool HasPreviousTrack => CanGoPrevious;
 
-    public bool HasNextTrack => Queue.Count > 0 || (Order == PlaybackOrder.Shuffle
+    public bool HasNextTrack => CanGoNext || Queue.Count > 0 || (Order == PlaybackOrder.Shuffle
         ? Playlist.Count > 1
         : PlaylistIndex >= 0 && PlaylistIndex < Playlist.Count - 1);
 

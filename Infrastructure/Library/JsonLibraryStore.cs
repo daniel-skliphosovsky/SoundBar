@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using SoundBar.Application.Abstractions;
 using SoundBar.Domain.Library;
+using SoundBar.Infrastructure.Storage;
 
 namespace SoundBar.Infrastructure.Library;
 
@@ -12,7 +13,7 @@ public sealed class JsonLibraryStore : ILibraryStore
 
     public JsonLibraryStore(string? filePath = null)
     {
-        _filePath = filePath ?? GetDefaultFilePath();
+        _filePath = filePath ?? AppStoragePaths.LibraryFile;
     }
 
     public string FilePath => _filePath;
@@ -37,7 +38,9 @@ public sealed class JsonLibraryStore : ILibraryStore
                     document.Version <= 0 ? 1 : document.Version,
                     document.Folders ?? Array.Empty<FolderSource>(),
                     document.Playlists ?? Array.Empty<CustomPlaylist>(),
-                    document.Ratings ?? new Dictionary<string, int>());
+                    document.Ratings ?? new Dictionary<string, int>(),
+                    document.FolderTracks,
+                    document.ExternalTracks);
             }
             catch
             {
@@ -56,7 +59,7 @@ public sealed class JsonLibraryStore : ILibraryStore
                 if (!string.IsNullOrWhiteSpace(directory))
                     Directory.CreateDirectory(directory);
 
-                string temporaryPath = _filePath + ".tmp";
+                string temporaryPath = _filePath + AppStoragePaths.TemporaryFileSuffix;
                 string json = JsonSerializer.Serialize(
                     document,
                     LibraryStoreJsonContext.Default.LibraryDocument);
@@ -70,16 +73,6 @@ public sealed class JsonLibraryStore : ILibraryStore
         }
     }
 
-    private static string GetDefaultFilePath()
-    {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return Path.Combine(
-            home,
-            "Library",
-            "Application Support",
-            "SoundBar",
-            "library.json");
-    }
 }
 
 [JsonSourceGenerationOptions(

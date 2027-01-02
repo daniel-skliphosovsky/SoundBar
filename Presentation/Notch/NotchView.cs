@@ -1,7 +1,6 @@
 using SoundBar.Application.Models;
 using SoundBar.Domain.Playback;
 using SoundBar.Presentation.Effects;
-using SoundBar.Presentation.Shared;
 using SoundBar.Presentation.Theming;
 
 namespace SoundBar.Presentation.Notch;
@@ -14,6 +13,7 @@ internal sealed class NotchView : NSView
 
     private readonly NotchContentView _contentView;
     private readonly SoundEffectEngine _effectEngine;
+    private readonly SnowEffect _snowEffect = new();
     private readonly nfloat _notchWidth;
     private readonly nfloat _notchHeight;
     private double _expansion;
@@ -21,6 +21,7 @@ internal sealed class NotchView : NSView
     private nfloat _shapeCornerRadius = NotchLayout.CollapsedCornerRadius;
     private bool _isPlaying;
     private bool _hasTrack;
+    private bool _winterMode;
 
     public NotchView(CGRect frame, NotchGeometry geometry)
         : base(frame)
@@ -102,12 +103,21 @@ internal sealed class NotchView : NSView
         _contentView.ApplyState(state);
     }
 
+    public void ApplyWinterMode(bool enabled)
+    {
+        _winterMode = enabled;
+        _snowEffect.SetEnabled(enabled);
+        RefreshSubviews(this);
+        NeedsDisplay = true;
+    }
+
     public void UpdateAudioFrame(AudioReactiveFrame frame, float systemVolume)
     {
         bool wasActive = _effectEngine.IsActive;
         _effectEngine.Update(frame, _isPlaying, _hasTrack, _expansion, systemVolume);
+        bool snowActive = _snowEffect.Update();
 
-        if (_effectEngine.IsActive || wasActive)
+        if (_effectEngine.IsActive || wasActive || snowActive)
             NeedsDisplay = true;
     }
 
@@ -143,7 +153,7 @@ internal sealed class NotchView : NSView
         AppColors.NotchBackground.SetFill();
         shape.Fill();
 
-        if (!_hasTrack)
+        if (!_hasTrack && !_winterMode)
             return;
 
         NSGraphicsContext? graphicsContext = NSGraphicsContext.CurrentContext;
@@ -158,11 +168,17 @@ internal sealed class NotchView : NSView
 
         graphicsContext.SaveGraphicsState();
         shape.AddClip();
-        _effectEngine.Draw(
-            shapeRect,
-            _shapeCornerRadius,
-            _expansion,
-            physicalNotchRect);
+        if (_hasTrack)
+        {
+            _effectEngine.Draw(
+                shapeRect,
+                _shapeCornerRadius,
+                _expansion,
+                physicalNotchRect);
+        }
+
+        if (_winterMode)
+            _snowEffect.Draw(shapeRect);
         graphicsContext.RestoreGraphicsState();
     }
 
@@ -185,5 +201,12 @@ internal sealed class NotchView : NSView
         _effectEngine.CycleColor();
         _contentView.ApplyEffectSettings(_effectEngine.Settings);
         NeedsDisplay = true;
+    }
+
+    private static void RefreshSubviews(NSView view)
+    {
+        view.NeedsDisplay = true;
+        foreach (NSView subview in view.Subviews)
+            RefreshSubviews(subview);
     }
 }

@@ -3,10 +3,12 @@ using SoundBar.Application.Models;
 using SoundBar.Application.Playback;
 using SoundBar.Infrastructure.Audio;
 using SoundBar.Infrastructure.Library;
+using SoundBar.Infrastructure.Media;
 using SoundBar.Infrastructure.Settings;
 using SoundBar.Presentation.App;
 using SoundBar.Presentation.Library;
 using SoundBar.Presentation.Shared;
+using SoundBar.Presentation.Theming;
 
 namespace SoundBar;
 
@@ -18,10 +20,20 @@ internal static class CompositionRoot
         LibraryService libraryService = new(
             new JsonLibraryStore(),
             new FolderScanner(metadataProvider));
-        AppConfig config = new JsonAppConfigStore().Load();
+        WinterModeSettings winterMode = WinterModeSettings.Load();
+        AppColors.WinterMode = winterMode.IsEnabled;
+
+        JsonAppConfigStore configStore = new();
+        AppConfig config = configStore.Load();
         HotkeySettings hotkeys = new(
             config.Hotkeys.InsertIntoQueue,
-            config.Hotkeys.RemoveFromQueue);
+            config.Hotkeys.RemoveFromQueue,
+            (insertIntoQueue, removeFromQueue) =>
+            {
+                config.Hotkeys.InsertIntoQueue = insertIntoQueue;
+                config.Hotkeys.RemoveFromQueue = removeFromQueue;
+                configStore.Save(config);
+            });
 
         return new AppCoordinator(
             new PlaybackController(
@@ -29,7 +41,9 @@ internal static class CompositionRoot
                 metadataProvider),
             libraryService,
             LibraryDisplaySettings.Load(),
+            new SystemExternalMediaProvider(),
             new CoreAudioSystemVolumeProvider(),
+            winterMode,
             hotkeys);
     }
 }

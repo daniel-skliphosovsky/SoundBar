@@ -1,20 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SoundBar.Application.Models;
+using SoundBar.Infrastructure.Storage;
 
 namespace SoundBar.Infrastructure.Settings;
 
 public sealed class JsonAppConfigStore
 {
-    private const string DefaultInsertHotkey = "Q";
-    private const string DefaultRemoveHotkey = "W";
-
     private readonly object _sync = new();
     private readonly string _filePath;
 
     public JsonAppConfigStore(string? filePath = null)
     {
-        _filePath = filePath ?? GetDefaultFilePath();
+        _filePath = filePath ?? AppStoragePaths.ConfigFile;
     }
 
     public string FilePath => _filePath;
@@ -28,7 +26,7 @@ public sealed class JsonAppConfigStore
                 if (!File.Exists(_filePath))
                 {
                     AppConfig defaults = CreateDefault();
-                    Save(defaults);
+                    SaveCore(defaults);
                     return defaults;
                 }
 
@@ -41,9 +39,9 @@ public sealed class JsonAppConfigStore
 
                 config.Hotkeys ??= new HotkeyConfig();
                 if (string.IsNullOrWhiteSpace(config.Hotkeys.InsertIntoQueue))
-                    config.Hotkeys.InsertIntoQueue = DefaultInsertHotkey;
+                    config.Hotkeys.InsertIntoQueue = HotkeyConfig.DefaultInsertIntoQueue;
                 if (string.IsNullOrWhiteSpace(config.Hotkeys.RemoveFromQueue))
-                    config.Hotkeys.RemoveFromQueue = DefaultRemoveHotkey;
+                    config.Hotkeys.RemoveFromQueue = HotkeyConfig.DefaultRemoveFromQueue;
 
                 return config;
             }
@@ -54,13 +52,21 @@ public sealed class JsonAppConfigStore
         }
     }
 
-    private void Save(AppConfig config)
+    public void Save(AppConfig config)
+    {
+        lock (_sync)
+        {
+            SaveCore(config);
+        }
+    }
+
+    private void SaveCore(AppConfig config)
     {
         string? directory = Path.GetDirectoryName(_filePath);
         if (!string.IsNullOrWhiteSpace(directory))
             Directory.CreateDirectory(directory);
 
-        string temporaryPath = _filePath + ".tmp";
+        string temporaryPath = _filePath + AppStoragePaths.TemporaryFileSuffix;
         string json = JsonSerializer.Serialize(
             config,
             ConfigJsonContext.Default.AppConfig);
@@ -73,21 +79,10 @@ public sealed class JsonAppConfigStore
         {
             Hotkeys = new HotkeyConfig
             {
-                InsertIntoQueue = DefaultInsertHotkey,
-                RemoveFromQueue = DefaultRemoveHotkey
+                InsertIntoQueue = HotkeyConfig.DefaultInsertIntoQueue,
+                RemoveFromQueue = HotkeyConfig.DefaultRemoveFromQueue
             }
         };
-
-    private static string GetDefaultFilePath()
-    {
-        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return Path.Combine(
-            home,
-            "Library",
-            "Application Support",
-            "SoundBar",
-            "config.json");
-    }
 }
 
 [JsonSourceGenerationOptions(

@@ -120,6 +120,14 @@ internal sealed class NotchController : IDisposable
         UpdateRevealTarget();
     }
 
+    public void ApplyWinterMode(bool enabled)
+    {
+        if (_disposed)
+            return;
+
+        _view.ApplyWinterMode(enabled);
+    }
+
     public void UpdateAudioFrame(AudioReactiveFrame frame, float systemVolume)
     {
         if (_disposed)

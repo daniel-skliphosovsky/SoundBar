@@ -9,12 +9,17 @@ internal sealed class LibraryListView : NSView
     private static readonly nfloat TopPadding = 4;
     private static readonly nfloat BottomPadding = 12;
     private static readonly nfloat SideInset = 4;
+    private static readonly nfloat RightSideInset = 14;
     private static readonly nfloat RowCornerRadius = 8;
     private static readonly nfloat ActionButtonSize = 24;
     private static readonly nfloat DurationWidth = 46;
     private static readonly nfloat StarSize = 10;
     private static readonly nfloat StarGap = 1.5f;
     private static readonly nfloat QueueBadgeWidth = 30;
+    private static readonly nfloat ScrollbarInset = 4;
+    private static readonly nfloat ScrollbarWidth = 3;
+    private static readonly nfloat ScrollbarHitWidth = 10;
+    private static readonly nfloat ScrollbarMinThumbHeight = 28;
     private readonly HotkeySettings _hotkeys;
     private readonly List<LibraryListRow> _rows = new();
     private readonly List<nfloat> _rowTops = new();
@@ -25,6 +30,9 @@ internal sealed class LibraryListView : NSView
     private int _hoveredIndex = -1;
     private int _selectedIndex = -1;
     private string? _selectedTrackPath;
+    private bool _scrollbarHovered;
+    private bool _scrollbarDragging;
+    private nfloat _scrollbarDragOffset;
 
     public LibraryListView(CGRect frame, HotkeySettings? hotkeys = null)
         : base(frame)
@@ -50,6 +58,8 @@ internal sealed class LibraryListView : NSView
         _rows.Clear();
         _rows.AddRange(rows);
         _hoveredIndex = -1;
+        _scrollbarHovered = false;
+        _scrollbarDragging = false;
 
         if (resetScroll)
             _scrollOffset = 0;
@@ -111,21 +121,30 @@ internal sealed class LibraryListView : NSView
 
     public override void MouseMoved(NSEvent theEvent)
     {
-        UpdateHoveredIndex(IndexAtPoint(ConvertPointFromView(theEvent.LocationInWindow, null)));
+        CGPoint point = ConvertPointFromView(theEvent.LocationInWindow, null);
+        bool overScrollbar = IsScrollbarVisible && ScrollbarHitRect.Contains(point);
+        SetScrollbarHovered(overScrollbar);
+        UpdateHoveredIndex(overScrollbar ? -1 : IndexAtPoint(point));
     }
 
     public override void MouseExited(NSEvent theEvent)
     {
-        if (_hoveredIndex == -1)
+        if (_hoveredIndex == -1 && !_scrollbarHovered)
             return;
 
         _hoveredIndex = -1;
-        NeedsDisplay = true;
+        SetScrollbarHovered(false);
     }
 
     public override void MouseDown(NSEvent theEvent)
     {
         CGPoint point = ConvertPointFromView(theEvent.LocationInWindow, null);
+        if (IsScrollbarVisible && ScrollbarHitRect.Contains(point))
+        {
+            BeginScrollbarDrag(point);
+            return;
+        }
+
         int index = IndexAtPoint(point);
         if (index < 0 || index >= _rows.Count)
             return;
@@ -169,6 +188,24 @@ internal sealed class LibraryListView : NSView
         FocusSelection();
         SelectIndex(index);
         ContextMenuRequested?.Invoke(row, point, this);
+    }
+
+    public override void MouseDragged(NSEvent theEvent)
+    {
+        if (!_scrollbarDragging)
+            return;
+
+        UpdateScrollbarDrag(ConvertPointFromView(theEvent.LocationInWindow, null));
+    }
+
+    public override void MouseUp(NSEvent theEvent)
+    {
+        if (!_scrollbarDragging)
+            return;
+
+        UpdateScrollbarDrag(ConvertPointFromView(theEvent.LocationInWindow, null));
+        _scrollbarDragging = false;
+        NeedsDisplay = true;
     }
 
     public override void KeyDown(NSEvent theEvent)
@@ -227,6 +264,8 @@ internal sealed class LibraryListView : NSView
         {
             context.RestoreState();
         }
+
+        DrawScrollbar();
     }
 
     private void DrawRow(LibraryListRow row, int index, CGRect rowRect)
@@ -282,7 +321,7 @@ internal sealed class LibraryListView : NSView
         CGRect itemRect = new(
             rowRect.X + SideInset,
             rowRect.Y + 1,
-            rowRect.Width - SideInset * 2,
+            rowRect.Width - SideInset - RightSideInset,
             rowRect.Height - 2);
         bool hovered = index == _hoveredIndex;
         bool selected = index == _selectedIndex;
@@ -376,13 +415,11 @@ internal sealed class LibraryListView : NSView
                 AppColors.BorderStrong);
         }
 
-        string symbol = row.Action == LibraryRowAction.RemoveFromPlaylist
-            ? AppSymbols.Minus
-            : AppSymbols.Plus;
+        bool removeAction = row.Action == LibraryRowAction.RemoveFromPlaylist;
         LibraryDraw.DrawSymbol(
-            symbol,
+            removeAction ? AppSymbols.Close : AppSymbols.Plus,
             actionRect,
-            10,
+            removeAction ? 9 : 10,
             hovered || selected ? AppColors.TextPrimary : AppColors.TextDisabled);
     }
 
@@ -480,10 +517,115 @@ internal sealed class LibraryListView : NSView
     private CGRect ActionRectFor(CGRect rowRect)
     {
         return new CGRect(
-            (rowRect.X + rowRect.Width) - SideInset - ActionButtonSize - 4,
+            (rowRect.X + rowRect.Width) - RightSideInset - ActionButtonSize - 4,
             rowRect.Y + (rowRect.Height - ActionButtonSize) / 2,
             ActionButtonSize,
             ActionButtonSize);
+    }
+
+    private bool IsScrollbarVisible => MaximumScrollOffset > 0;
+
+    private CGRect ScrollbarTrackRect => new(
+        Bounds.Width - ScrollbarInset - ScrollbarWidth,
+        ScrollbarInset,
+        ScrollbarWidth,
+        LibraryMath.Max(0, Bounds.Height - ScrollbarInset * 2));
+
+    private CGRect ScrollbarHitRect =>
+        new(Bounds.Width - ScrollbarHitWidth, 0, ScrollbarHitWidth, Bounds.Height);
+
+    private CGRect ScrollbarThumbRect
+    {
+        get
+        {
+            nfloat trackHeight = ScrollbarTrackRect.Height;
+            nfloat maximumOffset = MaximumScrollOffset;
+            if (maximumOffset <= 0 || trackHeight <= 0 || _contentHeight <= 0)
+                return CGRect.Empty;
+
+            nfloat visibleFraction = LibraryMath.Clamp(Bounds.Height / _contentHeight, 0, 1);
+            nfloat thumbHeight = LibraryMath.Clamp(
+                trackHeight * visibleFraction,
+                ScrollbarMinThumbHeight,
+                trackHeight);
+            nfloat travel = trackHeight - thumbHeight;
+            nfloat progress = LibraryMath.Clamp(_scrollOffset / maximumOffset, 0, 1);
+            nfloat thumbY = Bounds.Height - ScrollbarInset - thumbHeight - progress * travel;
+            return new CGRect(
+                ScrollbarTrackRect.X,
+                thumbY,
+                ScrollbarWidth,
+                thumbHeight);
+        }
+    }
+
+    private void DrawScrollbar()
+    {
+        if (!IsScrollbarVisible)
+            return;
+
+        LibraryDraw.DrawRoundedRect(
+            ScrollbarTrackRect,
+            ScrollbarWidth / 2,
+            AppColors.ScrollbarTrack);
+        LibraryDraw.DrawRoundedRect(
+            ScrollbarThumbRect,
+            ScrollbarWidth / 2,
+            _scrollbarDragging || _scrollbarHovered
+                ? AppColors.ScrollbarThumbHover
+                : AppColors.ScrollbarThumb);
+    }
+
+    private void SetScrollbarHovered(bool hovered)
+    {
+        if (_scrollbarHovered == hovered)
+            return;
+
+        _scrollbarHovered = hovered;
+        NeedsDisplay = true;
+    }
+
+    private void BeginScrollbarDrag(CGPoint point)
+    {
+        if (!IsScrollbarVisible)
+            return;
+
+        CGRect thumbRect = ScrollbarThumbRect;
+        _scrollbarDragging = true;
+        if (thumbRect.Contains(point))
+        {
+            _scrollbarDragOffset = point.Y - thumbRect.Y;
+        }
+        else
+        {
+            _scrollbarDragOffset = thumbRect.Height / 2;
+            UpdateScrollbarDrag(point);
+        }
+
+        NeedsDisplay = true;
+    }
+
+    private void UpdateScrollbarDrag(CGPoint point)
+    {
+        if (!_scrollbarDragging)
+            return;
+
+        nfloat maximumOffset = MaximumScrollOffset;
+        nfloat thumbHeight = ScrollbarThumbRect.Height;
+        nfloat travel = ScrollbarTrackRect.Height - thumbHeight;
+        if (maximumOffset <= 0 || travel <= 0)
+            return;
+
+        nfloat thumbBottomLimit = Bounds.Height - ScrollbarInset - thumbHeight;
+        nfloat thumbTopLimit = ScrollbarInset;
+        nfloat thumbY = LibraryMath.Clamp(
+            point.Y - _scrollbarDragOffset,
+            thumbTopLimit,
+            thumbBottomLimit);
+        nfloat progress = (thumbBottomLimit - thumbY) / travel;
+        _scrollOffset = progress * maximumOffset;
+        _hoveredIndex = -1;
+        NeedsDisplay = true;
     }
 
     private void RecalculateLayout()

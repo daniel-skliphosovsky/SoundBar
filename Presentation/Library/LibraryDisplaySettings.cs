@@ -2,10 +2,13 @@ namespace SoundBar.Presentation.Library;
 
 internal sealed class LibraryDisplaySettings
 {
-    private const string ShowArtistKey = "SoundBar.Library.ShowArtist";
-    private const string ShowAlbumKey = "SoundBar.Library.ShowAlbum";
-    private const string ShowDurationKey = "SoundBar.Library.ShowDuration";
-    private const string ShowFolderKey = "SoundBar.Library.ShowFolder";
+    private const string KeyPrefix = "SoundBar.Library.";
+    private const string ShowArtistKey = KeyPrefix + nameof(ShowArtist);
+    private const string ShowAlbumKey = KeyPrefix + nameof(ShowAlbum);
+    private const string ShowDurationKey = KeyPrefix + nameof(ShowDuration);
+    private const string ShowFolderKey = KeyPrefix + nameof(ShowFolder);
+    private const string TrueValue = "1";
+    private const string FalseValue = "0";
 
     private readonly NSUserDefaults _defaults = NSUserDefaults.StandardUserDefaults;
 
@@ -17,6 +20,18 @@ internal sealed class LibraryDisplaySettings
         ShowFolder = ReadBool(ShowFolderKey, false);
     }
 
+    private LibraryDisplaySettings(
+        bool showArtist,
+        bool showAlbum,
+        bool showDuration,
+        bool showFolder)
+    {
+        ShowArtist = showArtist;
+        ShowAlbum = showAlbum;
+        ShowDuration = showDuration;
+        ShowFolder = showFolder;
+    }
+
     public event EventHandler? Changed;
 
     public bool ShowArtist { get; private set; }
@@ -26,6 +41,12 @@ internal sealed class LibraryDisplaySettings
     public bool ShowDuration { get; private set; }
 
     public bool ShowFolder { get; private set; }
+
+    public static LibraryDisplaySettings ShowAll { get; } = new(
+        showArtist: true,
+        showAlbum: true,
+        showDuration: true,
+        showFolder: true);
 
     public static LibraryDisplaySettings Load() => new();
 
@@ -72,9 +93,9 @@ internal sealed class LibraryDisplaySettings
     private bool ReadBool(string key, bool defaultValue)
     {
         string? value = _defaults.StringForKey(key);
-        return value is null ? defaultValue : value == "1";
+        return value is null ? defaultValue : value == TrueValue;
     }
 
     private void WriteBool(string key, bool value) =>
-        _defaults.SetString(value ? "1" : "0", key);
+        _defaults.SetString(value ? TrueValue : FalseValue, key);
 }

@@ -21,13 +21,10 @@ internal sealed class LibraryWindowController : IDisposable
     private bool _hasPositioned;
     private bool _disposed;
 
-    public LibraryWindowController(
-        LibraryService libraryService,
-        LibraryDisplaySettings displaySettings,
-        HotkeySettings hotkeys)
+    public LibraryWindowController(LibraryService libraryService)
     {
         _libraryService = libraryService;
-        _view = new LibraryView(displaySettings, hotkeys);
+        _view = new LibraryView();
         _view.CloseRequested += Close;
         _view.AddFolderRequested += OnAddFolderRequested;
         _view.NewPlaylistRequested += OnNewPlaylistRequested;
@@ -112,7 +109,6 @@ internal sealed class LibraryWindowController : IDisposable
         if (_disposed)
             return;
 
-        _view.ClosePopovers();
         _window.OrderOut(null);
     }
 
@@ -126,6 +122,15 @@ internal sealed class LibraryWindowController : IDisposable
     {
         if (!_disposed)
             _view.ApplyPlaybackState(state);
+    }
+
+    public void ApplyTheme()
+    {
+        if (_disposed)
+            return;
+
+        _effectView.NeedsDisplay = true;
+        _view.ApplyTheme();
     }
 
     public void Dispose()
@@ -194,14 +199,6 @@ internal sealed class LibraryWindowController : IDisposable
         }
         catch
         {
-            return;
-        }
-
-        FolderSource? existing = _libraryService.State.Folders.FirstOrDefault(folder =>
-            string.Equals(folder.Path, fullPath, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            _view.SelectCollection(new LibraryCollection(LibraryCollectionKind.Folder, existing.Id));
             return;
         }
 
@@ -274,7 +271,7 @@ internal sealed class LibraryWindowController : IDisposable
 
         bool confirmed = LibraryDialogs.Confirm(
             UiText.DeletePlaylistConfirmTitle,
-            $"\u201c{playlist.Name}\u201d — {UiText.DeletePlaylistConfirmMessage}",
+            UiText.FormatQuotedMessage(playlist.Name, UiText.DeletePlaylistConfirmMessage),
             UiText.Delete,
             UiText.Cancel);
         if (confirmed)
@@ -290,7 +287,7 @@ internal sealed class LibraryWindowController : IDisposable
 
         bool confirmed = LibraryDialogs.Confirm(
             UiText.RemoveFolderConfirmTitle,
-            $"\u201c{folder.DisplayName}\u201d — {UiText.RemoveFolderConfirmMessage}",
+            UiText.FormatQuotedMessage(folder.DisplayName, UiText.RemoveFolderConfirmMessage),
             UiText.Remove,
             UiText.Cancel);
         if (confirmed)
@@ -354,7 +351,7 @@ internal sealed class LibraryWindowController : IDisposable
             menu.AddItem(NSMenuItem.SeparatorItem);
 
         menu.AddItem(new NSMenuItem(
-            UiText.NewPlaylist + "\u2026",
+            UiText.NewPlaylist + UiText.Ellipsis,
             (_, _) => CreatePlaylistWithTrack(trackPath)));
 
         menu.PopUpMenu(null, point, view);
@@ -392,7 +389,7 @@ internal sealed class LibraryWindowController : IDisposable
 
         bool confirmed = LibraryDialogs.Confirm(
             UiText.RemoveTrackConfirmTitle,
-            $"\u201c{trackTitle}\u201d — {UiText.RemoveTrackConfirmMessage}",
+            UiText.FormatQuotedMessage(trackTitle, UiText.RemoveTrackConfirmMessage),
             UiText.Remove,
             UiText.Cancel);
         if (confirmed)
