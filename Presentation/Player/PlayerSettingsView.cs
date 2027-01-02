@@ -15,24 +15,24 @@ internal sealed class PlayerSettingsView : NSView
     private static readonly nfloat TitleTop = 14;
     private static readonly nfloat TitleHeight = 18;
     private static readonly nfloat SectionLabelHeight = 13;
-    private static readonly nfloat DisplayLabelTop = 40;
-    private static readonly nfloat DisplayCardTop = 58;
-    private static readonly nfloat DisplayCardHeight = 118;
-    private static readonly nfloat DisplayRowTop = 62;
+    private static readonly nfloat DisplayLabelTop = 42;
+    private static readonly nfloat DisplayCardTop = 62;
+    private static readonly nfloat DisplayCardHeight = 120;
+    private static readonly nfloat DisplayRowTop = 66;
     private static readonly nfloat DisplayRowHeight = 27;
     private static readonly nfloat DisplayRowSpacing = 1;
-    private static readonly nfloat AppearanceLabelTop = 186;
-    private static readonly nfloat AppearanceCardTop = 206;
+    private static readonly nfloat AppearanceLabelTop = 197;
+    private static readonly nfloat AppearanceCardTop = 217;
     private static readonly nfloat AppearanceCardHeight = 36;
-    private static readonly nfloat WinterRowTop = 210;
+    private static readonly nfloat WinterRowTop = 221;
     private static readonly nfloat WinterRowHeight = 28;
-    private static readonly nfloat QueueLabelTop = 252;
-    private static readonly nfloat QueueCardTop = 272;
+    private static readonly nfloat QueueLabelTop = 268;
+    private static readonly nfloat QueueCardTop = 288;
     private static readonly nfloat QueueCardHeight = 76;
-    private static readonly nfloat HotkeyRowTop = 276;
+    private static readonly nfloat HotkeyRowTop = 292;
     private static readonly nfloat HotkeyRowHeight = 32;
     private static readonly nfloat HotkeyRowSpacing = 4;
-    private static readonly nfloat HintTop = 354;
+    private static readonly nfloat HintTop = 374;
     private static readonly nfloat HintHeight = 12;
     private static readonly nfloat SwitchWidth = 32;
     private static readonly nfloat SwitchHeight = 18;
@@ -41,7 +41,7 @@ internal sealed class PlayerSettingsView : NSView
     private static readonly nfloat KeyBadgeHeight = 24;
     private static readonly nfloat KeyBadgeRadius = 6;
 
-    public static readonly CGSize PreferredSize = new(312, 372);
+    public static readonly CGSize PreferredSize = new(312, 398);
 
     private readonly HotkeySettings _hotkeys;
     private readonly WinterModeSettings _winterMode;
